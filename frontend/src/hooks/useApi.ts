@@ -24,6 +24,8 @@ import type {
   WorkshopMaterialTrackingMap,
   WorkshopMaterialCountUpdate,
   WorkshopMaterialsReport,
+  OutpostInfo,
+  OutpostReport,
   WeaponMod,
   WeaponModCatalog,
   GunConfig,
@@ -102,7 +104,12 @@ export function useUpdateCharacter() {
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: number } & UpdateCharacterPayload) =>
       apiFetch<Character>(`/api/characters/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['characters'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['characters'] });
+      // The summary and Outpost report carry the character's name and Outpost level.
+      qc.invalidateQueries({ queryKey: ['reports'] });
+      qc.invalidateQueries({ queryKey: ['activity'] });
+    },
   });
 }
 
@@ -309,6 +316,7 @@ export function useUpsertArcPartTracking() {
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['arc-parts-tracking', variables.character_id] });
       qc.invalidateQueries({ queryKey: ['reports', 'arc-parts'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'outpost'] });
       qc.invalidateQueries({ queryKey: ['activity'] });
     },
   });
@@ -389,8 +397,27 @@ export function useUpsertWorkshopMaterialTracking() {
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['workshop-materials-tracking', variables.character_id] });
       qc.invalidateQueries({ queryKey: ['reports', 'workshop-materials'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'outpost'] });
       qc.invalidateQueries({ queryKey: ['activity'] });
     },
+  });
+}
+
+// ── Outpost ────────────────────────────────────────────────────────────────────
+// The level itself lives on the character: set it with useUpdateCharacter.
+export function useOutpost() {
+  return useQuery<OutpostInfo>({
+    queryKey: ['outpost'],
+    queryFn: () => apiFetch('/api/outpost'),
+    staleTime: Infinity,
+  });
+}
+
+export function useOutpostReport() {
+  return useQuery<OutpostReport>({
+    queryKey: ['reports', 'outpost'],
+    queryFn: () => apiFetch('/api/reports/outpost'),
+    staleTime: 10_000,
   });
 }
 

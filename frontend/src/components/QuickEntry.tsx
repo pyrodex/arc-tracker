@@ -6,6 +6,7 @@ import {
   useArcParts,
   useAmplificationComponents,
   useWorkshopStations,
+  useOutpost,
   useTrackingMap,
   useStencilTrackingMap,
   useArcPartsTrackingMap,
@@ -77,6 +78,7 @@ function QuickEntryPanel({ onClose }: { onClose: () => void }) {
   const { data: arcParts = [] } = useArcParts();
   const { data: ampComponents = [] } = useAmplificationComponents();
   const { data: stations = [] } = useWorkshopStations();
+  const { data: outpost } = useOutpost();
 
   const { trackingMap: bpMap } = useTrackingMap(activeCharId);
   const { trackingMap: stMap } = useStencilTrackingMap(activeCharId);
@@ -126,10 +128,11 @@ function QuickEntryPanel({ onClose }: { onClose: () => void }) {
         setCount: n => upAmp.mutate({ character_id: cid, component_id: c.id, count: n }),
       });
     }
-    // Workshop materials only exist as station requirements; ARC parts there
-    // are already listed above.
+    // Workshop materials only exist as station or Outpost requirements; ARC
+    // parts there are already listed above.
     const seen = new Set<number>();
-    for (const st of stations) for (const lvl of st.levels) for (const r of lvl.requirements) {
+    const levels = [...stations.flatMap(st => st.levels), ...(outpost?.levels ?? [])];
+    for (const lvl of levels) for (const r of lvl.requirements) {
       if (r.item_type !== 'material' || seen.has(r.item_id)) continue;
       seen.add(r.item_id);
       out.push({
@@ -138,7 +141,7 @@ function QuickEntryPanel({ onClose }: { onClose: () => void }) {
       });
     }
     return out;
-  }, [activeCharId, blueprints, stencils, arcParts, ampComponents, stations, bpMap, stMap, arcMap, ampMap, matMap,
+  }, [activeCharId, blueprints, stencils, arcParts, ampComponents, stations, outpost, bpMap, stMap, arcMap, ampMap, matMap,
       upBp, upSt, upArc, upAmp, upMat]);
 
   const results = useMemo(() => {

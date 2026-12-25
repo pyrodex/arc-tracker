@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, BookOpen, ChevronRight, Trophy, Cpu, Crosshair, SprayCan, Zap } from 'lucide-react';
+import { Users, BookOpen, ChevronRight, Trophy, Cpu, Crosshair, SprayCan, Zap, House } from 'lucide-react';
 import { useSummary, useCharacters } from '../hooks/useApi';
 import { useActiveCharacter } from '../hooks/useActiveCharacter';
 import WhatsNext from '../components/WhatsNext';
@@ -45,15 +45,19 @@ export default function Dashboard() {
   const totalAmpModules = chars?.reduce((s, c) => s + c.amplification_modules, 0) ?? 0;
   const totalAmpValue = chars?.reduce((s, c) => s + c.amplification_value, 0) ?? 0;
 
+  const maxOutpost = summary.data?.maxOutpostLevel ?? 0;
+  const outpostsUnlocked = chars?.filter(c => c.outpost_level > 0).length;
+  const outpostsMaxed = chars?.filter(c => c.outpost_level >= maxOutpost).length ?? 0;
+
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-arc-text mb-1">Dashboard</h1>
-        <p className="text-arc-muted text-sm">Track blueprints, stencils, ARC parts, amplification and gun builds across all your characters.</p>
+        <p className="text-arc-muted text-sm">Track blueprints, stencils, ARC parts, amplification, Outposts and gun builds across all your characters.</p>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
           icon={<BookOpen className="w-5 h-5 text-arc-accent" />}
           label="Blueprints"
@@ -79,6 +83,12 @@ export default function Dashboard() {
           sub={totalAmplification
             ? `${totalAmpModules} module${totalAmpModules === 1 ? '' : 's'} · ${totalAmpValue.toLocaleString()} value`
             : 'modules and materials held'}
+        />
+        <StatCard
+          icon={<House className="w-5 h-5 text-teal-400" />}
+          label="Outposts"
+          value={outpostsUnlocked ?? '—'}
+          sub={outpostsUnlocked ? `unlocked · ${outpostsMaxed} fully upgraded` : 'none unlocked yet'}
         />
         <StatCard
           icon={<Crosshair className="w-5 h-5 text-sky-400" />}
@@ -136,7 +146,7 @@ export default function Dashboard() {
 
                   <ProgressBar value={char.learned_count} max={char.total_blueprints} color={char.color} />
 
-                  <div className="flex justify-between text-xs text-arc-dim mt-2">
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-arc-dim mt-2">
                     <span>
                       {char.learned_count} / {char.total_blueprints} learned
                       {char.total_stencils > 0 && (
@@ -145,7 +155,10 @@ export default function Dashboard() {
                         </span>
                       )}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={char.outpost_level > 0 ? 'text-teal-400' : ''}>
+                        {char.outpost_level > 0 ? `Outpost ${char.outpost_level}/${maxOutpost}` : 'Outpost locked'}
+                      </span>
                       {char.total_extras > 0 && <span className="text-arc-extra">{char.total_extras} extras</span>}
                       {char.total_arc_parts > 0 && <span className="text-purple-400">{char.total_arc_parts} ARC parts</span>}
                       {char.total_amplification > 0 && (

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BarChart3, AlertCircle, Package, Cpu, Wrench, ChevronDown, ChevronRight, Users, Crosshair, SprayCan, BookOpen, Zap } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BarChart3, AlertCircle, Package, Cpu, Wrench, ChevronDown, ChevronRight, Users, Crosshair, SprayCan, BookOpen, Zap, House } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useUnlearnedReport, useExtrasReport, useArcPartsReport, useWorkshopMaterialsReport, useCharacters, useGunConfigsReport, useStencilUnlearnedReport, useStencilExtrasReport, useAmplificationReport } from '../hooks/useApi';
-import type { UnlearnedBlueprint, ExtrasReport, ArcPartsReport, WorkshopMaterialsReport, CharacterLearnStatus, CharacterExtras, Character, UnlearnedStencil, StencilExtrasReport, AmplificationReport } from '../types';
+import { useUnlearnedReport, useExtrasReport, useArcPartsReport, useWorkshopMaterialsReport, useCharacters, useGunConfigsReport, useStencilUnlearnedReport, useStencilExtrasReport, useAmplificationReport, useOutpostReport } from '../hooks/useApi';
+import type { UnlearnedBlueprint, ExtrasReport, ArcPartsReport, WorkshopMaterialsReport, CharacterLearnStatus, CharacterExtras, Character, UnlearnedStencil, StencilExtrasReport, AmplificationReport, OutpostNeed } from '../types';
 import { CategoryBadge } from '../components/CategoryIcon';
 import BlueprintIcon from '../components/BlueprintIcon';
 import ArcPartIcon from '../components/ArcPartIcon';
@@ -14,7 +14,7 @@ import WorkshopMaterialIcon from '../components/WorkshopMaterialIcon';
 import AmplificationIcon from '../components/AmplificationIcon';
 import { ampStyle, ampBadgeLabel } from '../components/AmplificationStyle';
 
-type ReportId = 'blueprints' | 'stencils' | 'arc-parts' | 'amplification' | 'workshop' | 'loadouts';
+type ReportId = 'blueprints' | 'stencils' | 'arc-parts' | 'amplification' | 'workshop' | 'outpost' | 'loadouts';
 type ReportView = 'unlearned' | 'extras';
 
 interface ReportDef {
@@ -44,7 +44,8 @@ const REPORTS: ReportDef[] = [
   },
   { id: 'arc-parts', label: 'ARC Parts', icon: Cpu,       description: 'Epic and Legendary ARC parts collected, with value.' },
   { id: 'amplification', label: 'Amplification', icon: Zap, description: 'Amplification modules and materials held, with value.' },
-  { id: 'workshop',  label: 'Workshop',  icon: Wrench,    description: 'Workshop materials stockpiled across characters.' },
+  { id: 'workshop',  label: 'Workshop',  icon: Wrench,    description: 'Workshop and Outpost materials stockpiled across characters.' },
+  { id: 'outpost',   label: 'Outpost',   icon: House,     description: 'Outpost level per character and what is left to upgrade it fully.' },
   { id: 'loadouts',  label: 'Loadouts',  icon: Crosshair, description: 'Gun builds, guns held and total value per character.' },
 ];
 
@@ -182,6 +183,7 @@ export default function Reports() {
       {report.id === 'arc-parts'  && <ArcPartsInventory selectedCharId={selectedCharId} />}
       {report.id === 'amplification' && <AmplificationInventory selectedCharId={selectedCharId} />}
       {report.id === 'workshop'   && <WorkshopMaterialsInventory selectedCharId={selectedCharId} />}
+      {report.id === 'outpost'    && <OutpostReportView selectedCharId={selectedCharId} />}
       {report.id === 'loadouts'   && <LoadoutsReport selectedCharId={selectedCharId} />}
     </div>
   );
@@ -846,6 +848,148 @@ function WorkshopMaterialsInventory({ selectedCharId }: { selectedCharId: number
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// ── Outpost ────────────────────────────────────────────────────────────────────
+
+function NeedList({ needs }: { needs: OutpostNeed[] }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+      {needs.map(n => (
+        <div key={`${n.item_type}-${n.item_id}`} className="flex items-center gap-2 text-sm">
+          {n.item_type === 'arc_part'
+            ? <ArcPartIcon slug={n.slug} name={n.name} rarity={n.rarity ?? 'epic'} size={28} />
+            : <WorkshopMaterialIcon slug={n.slug} name={n.name} size={28} />}
+          <span className="flex-1 min-w-0 truncate text-arc-muted">{n.name}</span>
+          <span className="text-xs text-arc-dim tabular-nums">{n.held}/{n.qty_required}</span>
+          <span className={`text-xs font-semibold tabular-nums w-16 text-right ${n.short === 0 ? 'text-arc-learned' : 'text-arc-extra'}`}>
+            {n.short === 0 ? 'enough' : `need ${n.short}`}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OutpostReportView({ selectedCharId }: { selectedCharId: number | null }) {
+  const { data, isLoading } = useOutpostReport();
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+  if (isLoading) return <LoadingState />;
+  if (!data || data.characters.length === 0) return <EmptyState message="No characters found." />;
+
+  const rows = selectedCharId === null
+    ? data.characters
+    : data.characters.filter(c => c.character_id === selectedCharId);
+
+  // Shortfalls are per character: spares one holds don't reduce another's.
+  const shortById = new Map<string, OutpostNeed>();
+  for (const row of rows) {
+    for (const n of row.remaining) {
+      const key = `${n.item_type}-${n.item_id}`;
+      const sum = shortById.get(key);
+      shortById.set(key, sum
+        ? { ...sum, held: sum.held + n.held, qty_required: sum.qty_required + n.qty_required, short: sum.short + n.short }
+        : n);
+    }
+  }
+  const totals = [...shortById.values()];
+
+  const toggle = (id: number) => setExpanded(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'Unlocked', value: `${rows.filter(r => r.level > 0).length}/${rows.length}` },
+          { label: 'Fully upgraded', value: `${rows.filter(r => r.level >= data.max_level).length}/${rows.length}` },
+          { label: 'Items short', value: totals.reduce((s, n) => s + n.short, 0).toLocaleString() },
+        ].map(({ label, value }) => (
+          <div key={label} className="card p-4">
+            <p className="text-[11px] text-arc-dim uppercase tracking-wider">{label}</p>
+            <p className="text-xl font-semibold tabular-nums mt-1 text-arc-text">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="card overflow-hidden divide-y divide-arc-border/50">
+        {rows.map(row => {
+          const isOpen = expanded.has(row.character_id);
+          const missing = row.next?.requirements.filter(r => r.short > 0).length ?? 0;
+          return (
+            <div key={row.character_id}>
+              <button
+                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-arc-hover/40 transition-colors text-left"
+                onClick={() => toggle(row.character_id)}
+                aria-expanded={isOpen}
+              >
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: row.character_color }} />
+                <span className="flex-1 min-w-0">
+                  <span className="text-sm font-medium text-arc-text">{row.character_name}</span>
+                  <span className="block text-xs text-arc-dim">
+                    {!row.next
+                      ? 'Fully upgraded'
+                      : missing > 0
+                        ? `Level ${row.next.level}: short ${missing} material${missing === 1 ? '' : 's'}`
+                        : `Level ${row.next.level}: materials ready`}
+                  </span>
+                </span>
+                <span className="badge bg-teal-500/15 text-teal-400 border border-teal-500/30 text-sm font-bold px-3 shrink-0">
+                  {row.level > 0 ? `${row.level}/${data.max_level}` : 'Locked'}
+                </span>
+                {isOpen
+                  ? <ChevronDown  className="w-4 h-4 text-arc-muted shrink-0" />
+                  : <ChevronRight className="w-4 h-4 text-arc-muted shrink-0" />}
+              </button>
+
+              {isOpen && (
+                <div className="bg-arc-bg/40 px-4 py-3 border-t border-arc-border/40 space-y-4">
+                  {row.next ? (
+                    <>
+                      <div>
+                        <h4 className="text-xs font-semibold text-arc-text mb-2">Next: level {row.next.level}</h4>
+                        <NeedList needs={row.next.requirements} />
+                        {row.next.objectives.length > 0 && (
+                          <ul className="mt-2 text-xs text-arc-muted list-disc list-inside">
+                            {row.next.objectives.map(o => <li key={o}>{o}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                      {row.next.level < data.max_level && (
+                        <div>
+                          <h4 className="text-xs font-semibold text-arc-text mb-2">Total to reach level {data.max_level}</h4>
+                          <NeedList needs={row.remaining} />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-arc-muted">Nothing left to build.</p>
+                  )}
+                  <Link to={`/outpost?character=${row.character_id}`} className="inline-block text-xs text-arc-muted hover:text-arc-accent">
+                    Open {row.character_name}’s Outpost →
+                  </Link>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {selectedCharId === null && rows.length > 1 && totals.length > 0 && (
+        <div className="card p-4">
+          <h3 className="text-sm font-semibold text-arc-text mb-1">Needed across all characters</h3>
+          <p className="text-xs text-arc-dim mb-3">
+            To take every Outpost to level {data.max_level}. Needs are counted per character, so one character’s spares don’t cover another’s.
+          </p>
+          <NeedList needs={totals} />
+        </div>
+      )}
     </div>
   );
 }

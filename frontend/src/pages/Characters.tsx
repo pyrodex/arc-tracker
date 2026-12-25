@@ -106,12 +106,13 @@ const ACTIVITY_AREAS: Array<{ key: keyof Omit<CharacterActivity, 'character_id' 
   { key: 'arc_parts', label: 'ARC Parts' },
   { key: 'amplification', label: 'Amplification' },
   { key: 'workshop', label: 'Workshop' },
+  { key: 'outpost', label: 'Outpost' },
   { key: 'loadouts', label: 'Loadouts' },
 ];
 
 function ActivityGrid({ activity }: { activity?: CharacterActivity }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-1 mt-2 pt-2 border-t border-arc-border/60">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-x-4 gap-y-1 mt-2 pt-2 border-t border-arc-border/60">
       {ACTIVITY_AREAS.map(({ key, label }) => (
         <div key={key} className="min-w-0">
           <p className="text-[11px] text-arc-dim uppercase tracking-wider">{label}</p>
@@ -212,7 +213,7 @@ function StashPanel({
           label="Outpost"
           value={outpostSlots(char)}
           max={MAX_OUTPOST_SLOTS}
-          hint="slots"
+          hint="level"
           pending={pending}
           onChange={value => onStashChange(char.id, 'outpost_slots', value)}
         />

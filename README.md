@@ -1,6 +1,6 @@
 # ARC Tracker
 
-A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplification components, workshop upgrades and gun builds across multiple characters in [ARC Raiders](https://arcraiders.com/). Works on desktop and phone.
+A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplification components, workshop and Outpost upgrades and gun builds across multiple characters in [ARC Raiders](https://arcraiders.com/). Works on desktop and phone.
 
 ## Features
 
@@ -37,7 +37,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Color coding** — pick from preset colors or a custom color picker; colors appear throughout the UI
 - **Notes** — optional free-text notes per character
 - **Stash space** *(new in v1.6.0)* — per-character +/– counters for stash upgrades (up to 11, 24 slots each), Nomad expansions (up to 2, 12 slots each) and expeditions (up to 5, 12 slots each), with the character's total stash shown on top of the 64-slot base (max 412)
-- **Outpost slots** — a per-character +/– counter for Outpost slots unlocked (0–4, starting at 0), next to the stash counters on the Characters page
+- **Outpost level** — a per-character +/– counter (0 = locked, up to 4), next to the stash counters on the Characters page. It's the same level the [Outpost](#outpost) page sets
 - **At-a-glance stats** — each character card shows learned blueprint count, unlearned count, spare/extra copies, and total ARC parts collected
 - **Delete confirmation** — a prominent confirmation prompt (with warning) is shown before a character and all its data are permanently removed
 
@@ -63,6 +63,12 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Quick "which character has it" reference** — each material lists every character currently holding a nonzero amount, so you know where to pull materials from before upgrading
 - **Shared ARC part counts** — requirements that are also Epic ARC parts (Bastion Cell, Bombardier Cell, Leaper Pulse Unit, Rocketeer Driver, Bully Fragmenter) reuse the same count tracked on the ARC Parts page instead of double-counting
 - **Search** — filter stations/materials by name
+
+### Outpost
+- **Level per character** — 0 (locked) to 4 (all rooms), set with one click; built levels are badged "Built", the next one "Next"
+- **Upgrade materials** — what each level costs against what the character holds, with the same Ready / Ready if pooled / Short badges as the Workshop. Level 1 also lists the Sheltered Retreat objectives (shown for reference, not tracked)
+- **Shared counts** — materials the Workshop also uses (Planks, ARC Alloy, Advanced Electrical Components) are one count on both pages
+- **Sources** — level 2 and Sheltered Retreat from [arcraiders.wiki](https://arcraiders.wiki/wiki/Outpost); levels 3–4, which the wiki doesn't list yet, from [The Click](https://www.theclick.gg/arc-raiders-outpost-upgrades/) and [AllThings.How](https://allthings.how/arc-raiders-outpost-upgrades-every-level-and-material-cost/), which agree
 
 ### Loadouts *(new in v1.4.0)*
 - **Gun builds per character** — define a build as a weapon at a tier (I–IV) plus the mods bolted onto it, then track how many of that exact build a character holds
@@ -90,6 +96,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Unlearned Stencils** / **Stencil Extras** — the same two views for stencils, with rarity badges
 - **ARC Parts Inventory** *(new in v1.1.0)* — total ARC parts collected per part type; expand to see per-character counts with rarity badges and source enemy info; sorted Legendary-first
 - **Workshop Materials** *(new in v1.3.0)* — total workshop materials collected per material type; expand to see per-character counts
+- **Outpost** — each character's level, what the next level still needs and the total to level 4, plus the combined shortfall across characters
 - **Loadouts** *(new in v1.4.0)* — builds, guns held, amplified guns and total value per character; expand a character to see every build with its mods, amplifications and value, plus most-built-weapons, amplification-usage and mod-usage breakdowns across all characters
 
 ### UI & Themes
@@ -212,7 +219,7 @@ arc-tracker/
 | GET | `/api/characters` | All characters |
 | GET | `/api/characters/activity` | Last-updated per character per tracked area (UTC) |
 | POST | `/api/characters` | Create a character (supports `parent_id`) |
-| PUT | `/api/characters/:id` | Update a character (supports `parent_id`, `normal_stash` 0–11, `nomad_stash` 0–2, `expedition_stash` 0–5, `outpost_slots` 0–4) |
+| PUT | `/api/characters/:id` | Update a character (supports `parent_id`, `normal_stash` 0–11, `nomad_stash` 0–2, `expedition_stash` 0–5, `outpost_slots` 0–4, the Outpost level) |
 | DELETE | `/api/characters/:id` | Delete a character and all its tracking data |
 | GET | `/api/tracking/:characterId` | All blueprint tracking records for a character |
 | POST | `/api/tracking` | Upsert a single blueprint tracking record |
@@ -231,6 +238,7 @@ arc-tracker/
 | POST | `/api/workshop/progress` | Upsert a station's current level for a character (0 up to that station's max level) |
 | GET | `/api/workshop/materials/tracking/:characterId` | Workshop material counts for a character |
 | POST | `/api/workshop/materials/tracking` | Upsert a workshop material count for a character |
+| GET | `/api/outpost` | Outpost levels with objectives and material requirements |
 | GET | `/api/weapon-mods` | Gun mod catalog with slot metadata and seeded prices |
 | PUT | `/api/weapon-mods/:id` | Override a mod's sell value |
 | GET | `/api/weapons` | Weapon catalog (all 24, incl. Gunsmith-unlocked) with class metadata and each weapon's amplification options |
@@ -249,6 +257,7 @@ arc-tracker/
 | GET | `/api/reports/amplification` | Amplification components held with per-character breakdown and value |
 | GET | `/api/reports/arc-parts` | ARC parts collected with per-character breakdown |
 | GET | `/api/reports/workshop-materials` | Workshop materials collected with per-character breakdown |
+| GET | `/api/reports/outpost` | Outpost level per character, with next-level and total remaining materials |
 | POST | `/api/icons/refresh` | Trigger a background icon re-download |
 | GET | `/health` | Server health check (status, blueprint/character counts, uptime) |
 | GET | `/icons/:slug.png` | Item icon PNG |
@@ -303,6 +312,7 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ### Unreleased
 
+- **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup
 - **Outpost slots per character**: the Characters page has an Outpost counter (0–4, starting at 0) beside the stash counters. The API enforces the range, and a new `outpost_slots` column is added on startup (existing characters start at 0)
 
 ### v2.0.0

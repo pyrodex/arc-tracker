@@ -1,8 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Gift, Wrench, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Gift, House, Wrench, Zap } from 'lucide-react';
 import {
   useWorkshopStations,
+  useOutpostReport,
   useWorkshopProgressMap,
   useGunConfigs,
   useAmplificationComponents,
@@ -87,6 +88,10 @@ export default function WhatsNext() {
     || Number(b.status.pooled) - Number(a.status.pooled)
     || a.status.missing.length - b.status.missing.length), [stations, progressMap, getRequirementData]);
 
+  // ── Outpost ─────────────────────────────────────────────────────────────────
+  const { data: outpostReport } = useOutpostReport();
+  const outpost = outpostReport?.characters.find(c => c.character_id === activeCharId);
+
   // ── Amplification ───────────────────────────────────────────────────────────
   const { data: configs = [] } = useGunConfigs(activeCharId);
   const { data: ampComponents = [] } = useAmplificationComponents();
@@ -127,7 +132,7 @@ export default function WhatsNext() {
       <div className="flex items-baseline justify-between gap-2 mb-4 flex-wrap">
         <h2 className="text-base font-semibold text-arc-text">What’s next</h2>
         <p className="text-xs text-arc-dim">
-          Workshop and amplification are for <span className="font-semibold" style={{ color: activeChar.color }}>{activeChar.name}</span>
+          Workshop, Outpost and amplification are for <span className="font-semibold" style={{ color: activeChar.color }}>{activeChar.name}</span>
         </p>
       </div>
 
@@ -163,6 +168,33 @@ export default function WhatsNext() {
               );
             })}
           </ul>
+        </Panel>
+
+        <Panel
+          icon={<House className="w-4 h-4 text-teal-400" />}
+          title={outpost?.next ? `Outpost → level ${outpost.next.level}` : 'Outpost'}
+          to="/outpost" linkLabel="Outpost"
+          empty={outpost && !outpost.next && 'The Outpost is fully upgraded.'}
+        >
+          {outpost?.next && (
+            <>
+              {outpost.next.note && <p className="text-xs text-arc-dim mb-2">{outpost.next.note}</p>}
+              <ul className="space-y-2">
+                {outpost.next.requirements.map(r => (
+                  <li key={`${r.item_type}-${r.item_id}`} className="flex items-center gap-3 text-sm">
+                    <span className="flex-1 min-w-0 truncate text-arc-text">{r.name}</span>
+                    <span className={`shrink-0 text-xs tabular-nums ${r.short === 0 ? 'text-arc-learned' : 'text-arc-dim'}`}>
+                      {r.short === 0 && <Check className="w-3 h-3 inline -mt-0.5 mr-0.5" />}
+                      {r.held}/{r.qty_required}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {outpost.next.objectives.length > 0 && (
+                <p className="text-xs text-arc-extra mt-2">Also needs {outpost.next.objectives.length} Sheltered Retreat objectives.</p>
+              )}
+            </>
+          )}
         </Panel>
 
         <Panel

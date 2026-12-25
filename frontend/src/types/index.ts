@@ -37,6 +37,7 @@ export interface Character {
   normal_stash: number;
   nomad_stash: number;
   expedition_stash: number;
+  /** Outpost level, 0 = locked. */
   outpost_slots: number;
   parent_id: number | null;
   created_at: string;
@@ -66,6 +67,8 @@ export interface SummaryCharacter {
   learned_count: number;
   total_extras: number;
   total_blueprints: number;
+  /** Outpost level, 0 = locked. */
+  outpost_level: number;
   total_arc_parts: number;
   arc_parts_value: number;
   /** Gun builds defined for this character. */
@@ -90,6 +93,7 @@ export interface Summary {
   totalBlueprints: number;
   totalStencils: number;
   totalCharacters: number;
+  maxOutpostLevel: number;
   characters: SummaryCharacter[];
 }
 
@@ -310,6 +314,8 @@ export interface WorkshopLevel {
   level: number;
   /** Prerequisite beyond materials, e.g. "Requires the Outpost". */
   note: string | null;
+  /** Tasks beyond materials (Outpost level 1); not tracked, only shown. */
+  objectives?: string[];
   requirements: WorkshopRequirement[];
 }
 
@@ -370,6 +376,36 @@ export interface WorkshopMaterialsReport {
   slug: string;
   total_count: number;
   character_breakdown: WorkshopCharacterCount[];
+}
+
+// ── Outpost ────────────────────────────────────────────────────────────────────
+
+export interface OutpostInfo {
+  max_level: number;
+  levels: WorkshopLevel[];
+}
+
+/** A requirement against what one character holds. */
+export interface OutpostNeed extends WorkshopRequirement {
+  held: number;
+  short: number;
+}
+
+export interface OutpostCharacterReport {
+  character_id: number;
+  character_name: string;
+  character_label: string | null;
+  character_color: string;
+  level: number;
+  /** The next level, or null at the top level. */
+  next: { level: number; note: string | null; objectives: string[]; requirements: OutpostNeed[] } | null;
+  /** Everything still needed to reach the top level, summed by item. */
+  remaining: OutpostNeed[];
+}
+
+export interface OutpostReport {
+  max_level: number;
+  characters: OutpostCharacterReport[];
 }
 
 // ── Gun configurations ─────────────────────────────────────────────────────────
@@ -588,7 +624,7 @@ export interface GunConfigAmplificationUsage {
 
 // ── Activity ───────────────────────────────────────────────────────────────────
 
-export type ActivityArea = 'blueprints' | 'stencils' | 'arc_parts' | 'amplification' | 'workshop' | 'loadouts';
+export type ActivityArea = 'blueprints' | 'stencils' | 'arc_parts' | 'amplification' | 'workshop' | 'outpost' | 'loadouts';
 
 /** UTC timestamps (…Z), or null where the area has never been touched. */
 export interface CharacterActivity {
@@ -598,6 +634,7 @@ export interface CharacterActivity {
   arc_parts: string | null;
   amplification: string | null;
   workshop: string | null;
+  outpost: string | null;
   loadouts: string | null;
   /** Newest of the areas above. */
   latest: string | null;
