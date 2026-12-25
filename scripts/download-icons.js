@@ -208,6 +208,15 @@ const NAME_TO_FILE = {
   'Thermal Shaker':                   'File:Thermal Shaker.png',
   'ARC Data Module':                  'File:ARC Data Module.png',
   'Frigate Inductor':                 'File:Frigate Inductor.png',
+
+  // ── Outpost materials ───────────────────────────────────────────────────────
+  'Sheet Metal':                      'File:Sheet Metal.png',
+  'Steel Cable':                      'File:Steel Cable.png',
+  'Cable Stripper':                   'File:Cable Stripper.png',
+  'Epoxy Bucket':                     'File:Epoxy Bucket.png',
+  'Hand Drill':                       'File:Hand Drill.png',
+  'Laser Level':                      'File:Laser Level.png',
+  'Insulation Roll':                  'File:Insulation Roll.png',
 };
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -380,6 +389,7 @@ const STENCILS         = require('../backend/src/stencils');
 const AMPLIFICATION_COMPONENTS = require('../backend/src/amplification');
 const ARC_PARTS        = require('../backend/src/arc-parts');
 const WORKSHOP_STATIONS = require('../backend/src/workshop');
+const { OUTPOST_LEVELS } = require('../backend/src/outpost');
 
 // Stencil icons on the wiki are named "Icon Stencil <Name>.png". Six weapon
 // stencils have no wiki image yet, so MetaForge's stencil images (WebP) come
@@ -439,12 +449,12 @@ function fileCandidates(name) {
 // Normalise ARC parts to same shape used by blueprint processing
 const ARC_PART_ITEMS = ARC_PARTS.map(p => ({ name: p.name, category: `arc-${p.rarity}` }));
 
-// Workshop materials, excluding any that are already Epic ARC parts (e.g.
+// Workshop and Outpost materials, excluding any that are already Epic ARC parts (e.g.
 // Bastion Cell) — those already have an entry above via ARC_PART_ITEMS.
 const arcPartNames = new Set(ARC_PARTS.map(p => p.name));
 const workshopMaterialNames = new Set();
-for (const station of WORKSHOP_STATIONS) {
-  for (const { materials } of station.levels) {
+for (const { levels } of [...WORKSHOP_STATIONS, { levels: OUTPOST_LEVELS }]) {
+  for (const { materials } of levels) {
     for (const mat of materials) {
       if (!arcPartNames.has(mat.name)) workshopMaterialNames.add(mat.name);
     }

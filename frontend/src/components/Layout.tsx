@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, BookOpen, BarChart3, Cpu, Wrench, Crosshair, SprayCan, Zap, Menu, X, Search } from 'lucide-react';
+import { LayoutDashboard, Users, BookOpen, BarChart3, Cpu, Wrench, Crosshair, SprayCan, Zap, House, Menu, X, Search } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 import Toaster from './Toaster';
 import QuickEntry, { openQuickEntry } from './QuickEntry';
@@ -15,6 +15,7 @@ const navItems = [
   { to: '/arc-parts',  label: 'ARC Parts',  icon: Cpu },
   { to: '/amplification', label: 'Amplification', icon: Zap },
   { to: '/workshop',   label: 'Workshop',   icon: Wrench },
+  { to: '/outpost',    label: 'Outpost',    icon: House },
   { to: '/loadouts',   label: 'Loadouts',   icon: Crosshair },
   { to: '/reports',    label: 'Reports',    icon: BarChart3 },
 ];

@@ -10,6 +10,7 @@ const rateLimit = require('express-rate-limit');
 
 const db = require('./db');
 const WORKSHOP_STATIONS = require('./workshop');
+const { OUTPOST_LEVELS, MAX_OUTPOST_LEVEL } = require('./outpost');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -161,7 +162,7 @@ const STASH_LIMITS = {
   normal_stash: 11,     // stash upgrades, 24 slots each
   nomad_stash: 2,       // Nomad expansions, 12 slots each
   expedition_stash: 5,  // expeditions completed, 12 slots each
-  outpost_slots: 4,     // Outpost slots unlocked
+  outpost_slots: MAX_OUTPOST_LEVEL, // Outpost level, 0 = locked
 };
 
 // Returns value if it's an integer within 0..STASH_LIMITS[field], otherwise fallback.
@@ -180,8 +181,8 @@ app.post('/api/characters', (req, res) => {
   if (parentError) return res.status(400).json({ error: parentError });
 
   const result = db.prepare(`
-    INSERT INTO characters (name, label, notes, color, sort_order, normal_stash, nomad_stash, expedition_stash, outpost_slots, parent_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO characters (name, label, notes, color, sort_order, normal_stash, nomad_stash, expedition_stash, outpost_slots, parent_id, outpost_updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? > 0 THEN datetime('now') END)
   `).run(
     name.trim().slice(0, 64),
     label ? label.trim().slice(0, 32) : null,
@@ -193,6 +194,7 @@ app.post('/api/characters', (req, res) => {
     parseStashCount('expedition_stash', expedition_stash, 0),
     parseStashCount('outpost_slots', outpost_slots, 0),
     parsedParentId,
+    parseStashCount('outpost_slots', outpost_slots, 0),
   );
 
   const character = db.prepare('SELECT * FROM characters WHERE id = ?').get(result.lastInsertRowid);
@@ -217,6 +219,8 @@ app.put('/api/characters/:id', (req, res) => {
   const parentError = validateParentId(parsedParentId, id);
   if (parentError) return res.status(400).json({ error: parentError });
 
+  const nextOutpost = parseStashCount('outpost_slots', outpost_slots, current.outpost_slots ?? 0);
+
   db.prepare(`
     UPDATE characters SET
       name        = ?,
@@ -228,6 +232,7 @@ app.put('/api/characters/:id', (req, res) => {
       nomad_stash  = ?,
       expedition_stash = ?,
       outpost_slots = ?,
+      outpost_updated_at = CASE WHEN ? THEN datetime('now') ELSE outpost_updated_at END,
       parent_id   = ?
     WHERE id = ?
   `).run(
@@ -239,7 +244,8 @@ app.put('/api/characters/:id', (req, res) => {
     parseStashCount('normal_stash', normal_stash, current.normal_stash ?? 0),
     parseStashCount('nomad_stash', nomad_stash, current.nomad_stash ?? 0),
     parseStashCount('expedition_stash', expedition_stash, current.expedition_stash ?? 0),
-    parseStashCount('outpost_slots', outpost_slots, current.outpost_slots ?? 0),
+    nextOutpost,
+    nextOutpost !== (current.outpost_slots ?? 0) ? 1 : 0,
     parsedParentId,
     id,
   );
@@ -277,7 +283,7 @@ app.delete('/api/characters/:id', (req, res) => {
  * parses as LOCAL time. Formatting to explicit UTC here keeps the client from
  * silently shifting every date by its offset.
  */
-const ACTIVITY_AREAS = ['blueprints', 'stencils', 'arc_parts', 'amplification', 'workshop', 'loadouts'];
+const ACTIVITY_AREAS = ['blueprints', 'stencils', 'arc_parts', 'amplification', 'workshop', 'outpost', 'loadouts'];
 
 app.get('/api/characters/activity', (req, res) => {
   const rows = db.prepare(`
@@ -304,6 +310,10 @@ app.get('/api/characters/activity', (req, res) => {
     SELECT character_id, 'workshop',
            strftime('%Y-%m-%dT%H:%M:%SZ', MAX(updated_at))
       FROM workshop_material_tracking GROUP BY character_id
+    UNION ALL
+    SELECT id, 'outpost',
+           strftime('%Y-%m-%dT%H:%M:%SZ', outpost_updated_at)
+      FROM characters
     UNION ALL
     SELECT character_id, 'loadouts',
            strftime('%Y-%m-%dT%H:%M:%SZ', MAX(updated_at))
@@ -434,6 +444,7 @@ app.get('/api/reports/summary', (req, res) => {
       c.name,
       c.label,
       c.color,
+      COALESCE(c.outpost_slots, 0) as outpost_level,
       COUNT(CASE WHEN bt.learned = 1 THEN 1 END) as learned_count,
       COALESCE(SUM(bt.extras), 0) as total_extras,
       ? as total_blueprints
@@ -516,7 +527,7 @@ app.get('/api/reports/summary', (req, res) => {
     amplification_value:   ampByChar[c.id]?.amplification_value   ?? 0,
   }));
 
-  res.json({ totalBlueprints, totalStencils, totalCharacters, characters });
+  res.json({ totalBlueprints, totalStencils, totalCharacters, maxOutpostLevel: MAX_OUTPOST_LEVEL, characters });
 });
 
 app.get('/api/reports/unlearned', (req, res) => {
@@ -1063,6 +1074,89 @@ app.get('/api/reports/workshop-materials', (req, res) => {
   }));
 
   res.json(result);
+});
+
+// ── Outpost ────────────────────────────────────────────────────────────────────
+// A character's level is characters.outpost_slots, set through PUT
+// /api/characters/:id. Material counts are the shared workshop / ARC part ones.
+
+/** Outpost levels with each material resolved to the row that holds its count. */
+function loadOutpostLevels() {
+  const arcPart = db.prepare('SELECT id, name, slug, rarity, source FROM arc_parts WHERE name = ?');
+  const material = db.prepare('SELECT id, name, slug FROM workshop_materials WHERE name = ?');
+
+  return OUTPOST_LEVELS.map(({ level, note, objectives, materials }) => ({
+    level,
+    note: note ?? null,
+    objectives: objectives ?? [],
+    requirements: materials.map(({ name, qty }) => {
+      const part = arcPart.get(name);
+      const row = part ?? material.get(name);
+      return {
+        item_type: part ? 'arc_part' : 'material',
+        item_id: row.id,
+        name: row.name,
+        slug: row.slug,
+        rarity: row.rarity ?? null,
+        source: row.source ?? null,
+        qty_required: qty,
+      };
+    }),
+  }));
+}
+
+app.get('/api/outpost', (req, res) => {
+  res.json({ max_level: MAX_OUTPOST_LEVEL, levels: loadOutpostLevels() });
+});
+
+// Each character's level, what the next level still needs, and everything left
+// to reach the top level.
+app.get('/api/reports/outpost', (req, res) => {
+  const levels = loadOutpostLevels();
+  const characters = db.prepare('SELECT * FROM characters ORDER BY sort_order, created_at').all();
+
+  const held = new Map([
+    ...db.prepare('SELECT character_id, material_id, count FROM workshop_material_tracking').all()
+      .map(r => [`${r.character_id}:material:${r.material_id}`, r.count]),
+    ...db.prepare('SELECT character_id, part_id, count FROM arc_parts_tracking').all()
+      .map(r => [`${r.character_id}:arc_part:${r.part_id}`, r.count]),
+  ]);
+
+  // Sums the levels' requirements by item, against what the character holds.
+  const needs = (characterId, someLevels) => {
+    const byItem = new Map();
+    for (const { requirements } of someLevels) {
+      for (const r of requirements) {
+        const key = `${r.item_type}:${r.item_id}`;
+        const entry = byItem.get(key) ?? { ...r, qty_required: 0 };
+        entry.qty_required += r.qty_required;
+        byItem.set(key, entry);
+      }
+    }
+    return [...byItem].map(([key, r]) => {
+      const count = held.get(`${characterId}:${key}`) ?? 0;
+      return { ...r, held: count, short: Math.max(0, r.qty_required - count) };
+    });
+  };
+
+  res.json({
+    max_level: MAX_OUTPOST_LEVEL,
+    characters: characters.map(c => {
+      const level = c.outpost_slots ?? 0;
+      const next = levels.find(l => l.level === level + 1);
+      return {
+        character_id: c.id,
+        character_name: c.name,
+        character_label: c.label,
+        character_color: c.color,
+        level,
+        next: next
+          ? { level: next.level, note: next.note, objectives: next.objectives, requirements: needs(c.id, [next]) }
+          : null,
+        remaining: needs(c.id, levels.filter(l => l.level > level)),
+      };
+    }),
+  });
 });
 
 // ── Gun configurations ─────────────────────────────────────────────────────────

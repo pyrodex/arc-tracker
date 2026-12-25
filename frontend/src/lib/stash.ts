@@ -40,10 +40,10 @@ export const MAX_STASH_SLOTS = STASH_SOURCES.reduce(
   BASE_STASH_SLOTS,
 );
 
-/** Outpost slots a character can unlock. Keep in sync with STASH_LIMITS in backend/src/server.js. */
+/** Top Outpost level. Keep in sync with OUTPOST_LEVELS in backend/src/outpost.js. */
 export const MAX_OUTPOST_SLOTS = 4;
 
-/** A character's Outpost slots, clamped to 0..MAX_OUTPOST_SLOTS. */
+/** A character's Outpost level (0 = locked), clamped to 0..MAX_OUTPOST_SLOTS. */
 export function outpostSlots(char: Character): number {
   return Math.min(Math.max(0, char.outpost_slots ?? 0), MAX_OUTPOST_SLOTS);
 }

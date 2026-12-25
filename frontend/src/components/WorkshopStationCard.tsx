@@ -127,11 +127,11 @@ export function levelStatus(
   return { missing, pooled };
 }
 
-function ReadinessBadge({ status }: { status: LevelStatus }) {
+function ReadinessBadge({ status, hasObjectives }: { status: LevelStatus; hasObjectives: boolean }) {
   if (status.missing.length === 0) {
     return (
       <span className="badge bg-arc-learned/15 text-arc-learned border border-arc-learned/30 text-xs gap-1">
-        <Check className="w-3 h-3" /> Ready to build
+        <Check className="w-3 h-3" /> {hasObjectives ? 'Materials ready' : 'Ready to build'}
       </span>
     );
   }
@@ -140,7 +140,7 @@ function ReadinessBadge({ status }: { status: LevelStatus }) {
     return (
       <span className="badge bg-arc-extra/15 text-arc-extra border border-arc-extra/30 text-xs"
         title={`Your characters hold enough between them. This character is short: ${detail}`}>
-        Ready if pooled
+        {hasObjectives ? 'Materials ready if pooled' : 'Ready if pooled'}
       </span>
     );
   }
@@ -196,14 +196,14 @@ export default function WorkshopStationCard({
 
       {/* Levels */}
       <div className="divide-y divide-arc-border/50">
-        {station.levels.map(({ level, note, requirements }) => {
+        {station.levels.map(({ level, note, objectives = [], requirements }) => {
           const achieved = currentLevel >= level;
           const isNext = currentLevel + 1 === level;
           const status = achieved ? null : levelStatus(requirements, getRequirementData);
 
           return (
             <div key={level} className={achieved ? 'bg-arc-learned/3' : ''}>
-              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-1">
                 <span className="text-xs font-semibold text-arc-text uppercase tracking-wide">Level {level}</span>
                 {achieved && (
                   <span className="badge bg-arc-learned/15 text-arc-learned border border-arc-learned/30 text-xs gap-1">
@@ -215,11 +215,16 @@ export default function WorkshopStationCard({
                     Next
                   </span>
                 )}
-                {status && <ReadinessBadge status={status} />}
+                {status && <ReadinessBadge status={status} hasObjectives={objectives.length > 0} />}
                 {note && (
                   <span className="text-xs text-arc-dim ml-auto">{note}</span>
                 )}
               </div>
+              {objectives.length > 0 && !achieved && (
+                <ul className="px-4 py-1 text-xs text-arc-muted list-disc list-inside space-y-0.5">
+                  {objectives.map(o => <li key={o}>{o}</li>)}
+                </ul>
+              )}
               <div className="px-1 pb-2">
                 {requirements.map(req => (
                   <RequirementRow

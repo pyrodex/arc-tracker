@@ -8,6 +8,7 @@ const ARC_PARTS = require('./arc-parts');
 const STENCILS = require('./stencils');
 const AMPLIFICATION_COMPONENTS = require('./amplification');
 const WORKSHOP_STATIONS = require('./workshop');
+const { OUTPOST_LEVELS } = require('./outpost');
 const { WEAPON_MODS, MOD_SLOTS } = require('./weapon-mods');
 const WEAPON_PRICES = require('./weapon-prices');
 const { WEAPONS, WEAPON_CLASSES } = require('./weapons');
@@ -57,7 +58,8 @@ function initSchema() {
       normal_stash INTEGER DEFAULT 0,
       nomad_stash  INTEGER DEFAULT 0,
       expedition_stash INTEGER DEFAULT 0,
-      outpost_slots INTEGER DEFAULT 0,
+      outpost_slots INTEGER DEFAULT 0, -- Outpost level, 0 = locked
+      outpost_updated_at TEXT,
       parent_id    INTEGER REFERENCES characters(id) ON DELETE SET NULL,
       created_at   TEXT    DEFAULT (datetime('now'))
     );
@@ -615,6 +617,26 @@ function seedWorkshop() {
   if (after > before) console.log(`Seeded ${after - before} workshop requirement row(s)`);
 }
 
+/**
+ * Outpost materials live alongside the workshop materials, so an item both
+ * need (e.g. Planks) has one count. Levels and quantities stay in outpost.js.
+ */
+function seedOutpostMaterials() {
+  const insert = db.prepare(`
+    INSERT OR IGNORE INTO workshop_materials (name, slug, sort_order)
+    VALUES (?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM workshop_materials))
+  `);
+  const isArcPart = db.prepare('SELECT 1 FROM arc_parts WHERE name = ?');
+
+  db.transaction(() => {
+    for (const { materials } of OUTPOST_LEVELS) {
+      for (const { name } of materials) {
+        if (!isArcPart.get(name)) insert.run(name, slugify(name));
+      }
+    }
+  })();
+}
+
 function seedWeaponMods() {
   const insert = db.prepare(`
     INSERT OR IGNORE INTO weapon_mods
@@ -913,6 +935,9 @@ function runMigrations() {
   if (!charCols.includes('outpost_slots')) {
     db.exec('ALTER TABLE characters ADD COLUMN outpost_slots INTEGER DEFAULT 0');
   }
+  if (!charCols.includes('outpost_updated_at')) {
+    db.exec('ALTER TABLE characters ADD COLUMN outpost_updated_at TEXT');
+  }
 
   // Weapon amplification: which Mk. module a weapon needs (NULL = can't be
   // amplified), and whether a build has been amplified to Level 5.
@@ -956,6 +981,7 @@ seedAmplification();
 seedArcParts();
 migrateWorkshopMaterialsToArcParts();
 seedWorkshop();
+seedOutpostMaterials();
 seedWeaponMods();
 // Order matters: the catalog must exist before builds can be pointed at it,
 // and prices are keyed by catalog id.
