@@ -46,8 +46,7 @@ export default function Dashboard() {
   const totalAmpValue = chars?.reduce((s, c) => s + c.amplification_value, 0) ?? 0;
 
   const maxOutpost = summary.data?.maxOutpostLevel ?? 0;
-  const outpostsUnlocked = chars?.filter(c => c.outpost_level > 0).length;
-  const outpostsMaxed = chars?.filter(c => c.outpost_level >= maxOutpost).length ?? 0;
+  const outposts = chars?.filter(c => c.outpost_level > 0);
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
@@ -87,8 +86,18 @@ export default function Dashboard() {
         <StatCard
           icon={<House className="w-5 h-5 text-teal-400" />}
           label="Outposts"
-          value={outpostsUnlocked ?? '—'}
-          sub={outpostsUnlocked ? `unlocked · ${outpostsMaxed} fully upgraded` : 'none unlocked yet'}
+          value={outposts?.length ?? '—'}
+          sub={outposts?.length ? (
+            <>
+              unlocked
+              {outposts.map(c => (
+                <span key={c.id} className="flex justify-between gap-2">
+                  <span className="truncate font-medium" style={{ color: c.color }}>{c.name}</span>
+                  <span className="shrink-0">level {c.outpost_level}/{maxOutpost}</span>
+                </span>
+              ))}
+            </>
+          ) : 'none unlocked yet'}
         />
         <StatCard
           icon={<Crosshair className="w-5 h-5 text-sky-400" />}
@@ -185,7 +194,7 @@ export default function Dashboard() {
   );
 }
 
-function StatCard({ icon, label, value, sub }: { icon: ReactNode; label: string; value: number | string; sub: string }) {
+function StatCard({ icon, label, value, sub }: { icon: ReactNode; label: string; value: number | string; sub: ReactNode }) {
   return (
     <div className="card p-4">
       <div className="flex items-center gap-3 mb-2">
@@ -193,7 +202,7 @@ function StatCard({ icon, label, value, sub }: { icon: ReactNode; label: string;
         <span className="text-sm text-arc-muted">{label}</span>
       </div>
       <p className="text-3xl font-bold text-arc-text">{value}</p>
-      <p className="text-xs text-arc-dim mt-0.5">{sub}</p>
+      <div className="text-xs text-arc-dim mt-0.5">{sub}</div>
     </div>
   );
 }

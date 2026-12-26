@@ -21,15 +21,25 @@ import type { CharacterExtras, CharacterLearnStatus } from '../types';
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const SHOWN = 5;
 
-function Panel({ icon, title, to, linkLabel, children, empty }: {
+function Panel({ icon, title, to, linkLabel, children, empty, character }: {
   icon: ReactNode; title: string; to: string; linkLabel: string; children: ReactNode; empty?: string | false;
+  /** Set when the panel is about one character rather than all of them. */
+  character?: { name: string; color: string };
 }) {
   return (
     <section className="card p-4 flex flex-col">
       <div className="flex items-center gap-2 mb-3">
         {icon}
-        <h3 className="text-sm font-semibold text-arc-text flex-1">{title}</h3>
-        <Link to={to} className="text-xs text-arc-muted hover:text-arc-accent inline-flex items-center gap-1">
+        <div className="flex-1 min-w-0">
+          <h3 className="text-sm font-semibold text-arc-text">{title}</h3>
+          {character && (
+            <p className="flex items-center gap-1.5 text-xs font-medium mt-0.5" style={{ color: character.color }}>
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: character.color }} />
+              <span className="truncate">{character.name}</span>
+            </p>
+          )}
+        </div>
+        <Link to={to} className="shrink-0 text-xs text-arc-muted hover:text-arc-accent inline-flex items-center gap-1">
           {linkLabel} <ArrowRight className="w-3 h-3" />
         </Link>
       </div>
@@ -129,18 +139,14 @@ export default function WhatsNext() {
 
   return (
     <div className="mb-8">
-      <div className="flex items-baseline justify-between gap-2 mb-4 flex-wrap">
-        <h2 className="text-base font-semibold text-arc-text">What’s next</h2>
-        <p className="text-xs text-arc-dim">
-          Workshop, Outpost and amplification are for <span className="font-semibold" style={{ color: activeChar.color }}>{activeChar.name}</span>
-        </p>
-      </div>
+      <h2 className="text-base font-semibold text-arc-text mb-4">What’s next</h2>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Panel
           icon={<Wrench className="w-4 h-4 text-sky-400" />}
           title="Closest workshop upgrades"
           to="/workshop" linkLabel="Workshop"
+          character={activeChar}
           empty={upgrades.length === 0 && 'Every station is at its max level.'}
         >
           <ul className="space-y-2">
@@ -174,6 +180,7 @@ export default function WhatsNext() {
           icon={<House className="w-4 h-4 text-teal-400" />}
           title={outpost?.next ? `Outpost → level ${outpost.next.level}` : 'Outpost'}
           to="/outpost" linkLabel="Outpost"
+          character={activeChar}
           empty={outpost && !outpost.next && 'The Outpost is fully upgraded.'}
         >
           {outpost?.next && (
@@ -201,6 +208,7 @@ export default function WhatsNext() {
           icon={<Zap className="w-4 h-4 text-amber-400" />}
           title="Builds you could amplify"
           to="/loadouts" linkLabel="Loadouts"
+          character={activeChar}
           empty={amplifiable.length === 0 && 'No un-amplified builds of weapons that can be amplified.'}
         >
           {!benchesReady && (
