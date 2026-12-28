@@ -252,7 +252,7 @@ jobs:
           fetch-depth: 0
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           generate_release_notes: true
           body: |
@@ -297,7 +297,7 @@ jobs:
           cd frontend && npm install --package-lock-only --ignore-scripts && cd ..
 
       - name: Open PR if lock files changed
-        uses: peter-evans/create-pull-request@15733dbdfeedb4f7fdb73d13c6f5ac83b710fab8 # v8.1.2
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           commit-message: "chore: refresh package-lock.json files"
           branch: chore/refresh-lockfiles
