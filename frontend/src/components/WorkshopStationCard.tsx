@@ -28,10 +28,10 @@ function RequirementRow({
   onSetCount: (count: number) => void;
 }) {
   // Upgrades are built per character, so the headline is this character's own
-  // count; the all-characters total shows what could be pooled.
+  // count; extras other characters hold show what could be pooled.
   const met = data.activeCount >= requirement.qty_required;
-  const pooledMet = !met && data.totalCount >= requirement.qty_required;
-  const sortedBreakdown = [...data.breakdown].sort((a, b) => b.count - a.count);
+  const pooledMet = !met && data.availableCount >= requirement.qty_required;
+  const sortedExtras = [...data.extras].sort((a, b) => b.count - a.count);
 
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-lg hover:bg-arc-hover/30 transition-colors">
@@ -56,14 +56,14 @@ function RequirementRow({
           )}
         </div>
 
-        {sortedBreakdown.length > 0 ? (
+        {sortedExtras.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 mt-1.5">
-            {sortedBreakdown.map(cb => (
+            {sortedExtras.map(cb => (
               <span
                 key={cb.character_id}
                 className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-full border"
                 style={{ backgroundColor: cb.character_color + '15', borderColor: cb.character_color + '40', color: cb.character_color }}
-                title={`${cb.character_name} has ${cb.count}`}
+                title={`${cb.character_name} has ${cb.count} extra: no unbuilt workstation or Outpost level needs it`}
               >
                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: cb.character_color }} />
                 {cb.character_name} ×{cb.count}
@@ -71,7 +71,7 @@ function RequirementRow({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-arc-dim mt-1">Not currently held by anyone</p>
+          <p className="text-xs text-arc-dim mt-1">No extras on any character</p>
         )}
       </div>
 
@@ -86,13 +86,13 @@ function RequirementRow({
           {data.activeCount}/{requirement.qty_required}
         </span>
         <p className={`text-xs mt-0.5 tabular-nums ${pooledMet && !achieved ? 'text-arc-extra' : 'text-arc-dim'}`}
-          title="Held across all characters">
+          title="This character's count plus other characters' extras">
           {achieved
             ? 'already built'
             : met
             ? 'have enough'
             : pooledMet
-              ? `${data.totalCount} across all`
+              ? `${data.availableCount} with extras`
               : `need ${requirement.qty_required - data.activeCount} more`}
         </p>
       </div>
@@ -108,7 +108,7 @@ function RequirementRow({
 export interface LevelStatus {
   /** Requirements this character is still short of, with how many more. */
   missing: { name: string; short: number }[];
-  /** True when every requirement is met by pooling all characters' counts. */
+  /** True when every requirement is met by adding other characters' extras. */
   pooled: boolean;
 }
 
@@ -122,7 +122,7 @@ export function levelStatus(
   for (const req of requirements) {
     const d = getRequirementData(req);
     if (d.activeCount < req.qty_required) missing.push({ name: req.name, short: req.qty_required - d.activeCount });
-    if (d.totalCount < req.qty_required) pooled = false;
+    if (d.availableCount < req.qty_required) pooled = false;
   }
   return { missing, pooled };
 }
@@ -139,7 +139,7 @@ function ReadinessBadge({ status, hasObjectives }: { status: LevelStatus; hasObj
   if (status.pooled) {
     return (
       <span className="badge bg-arc-extra/15 text-arc-extra border border-arc-extra/30 text-xs"
-        title={`Your characters hold enough between them. This character is short: ${detail}`}>
+        title={`Other characters' extras cover the rest. This character is short: ${detail}`}>
         {hasObjectives ? 'Materials ready if pooled' : 'Ready if pooled'}
       </span>
     );
