@@ -223,6 +223,8 @@ export interface CharacterArcCount {
   character_color: string;
   count: number;
   value: number;
+  /** Still needed for a workstation or Outpost level this character hasn't built. */
+  needed: boolean;
 }
 
 export interface ArcPartsReport {
@@ -368,6 +370,8 @@ export interface WorkshopCharacterCount {
   character_label: string | null;
   character_color: string;
   count: number;
+  /** Still needed for a workstation or Outpost level this character hasn't built. */
+  needed: boolean;
 }
 
 export interface WorkshopMaterialsReport {
