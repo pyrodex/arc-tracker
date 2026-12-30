@@ -361,6 +361,9 @@ export function useUpsertWorkshopProgress() {
       }),
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['workshop-progress', variables.character_id] });
+      // Building a level changes which materials count as extras.
+      qc.invalidateQueries({ queryKey: ['reports', 'workshop-materials'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'arc-parts'] });
       qc.invalidateQueries({ queryKey: ['activity'] });
     },
   });

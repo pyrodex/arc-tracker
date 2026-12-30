@@ -8,16 +8,18 @@ import {
 } from './useApi';
 
 export interface RequirementData {
-  /** Held across all characters. */
-  totalCount: number;
-  breakdown: WorkshopCharacterCount[];
+  /** This character's count plus the other characters' extras. */
+  availableCount: number;
+  /** Characters holding extras: ones with no unbuilt level that needs the item. */
+  extras: WorkshopCharacterCount[];
   /** Held by the given character. */
   activeCount: number;
 }
 
 /**
- * Counts behind each workshop requirement for one character, plus the
- * all-character totals. Requirements can be workshop materials or ARC parts
+ * Counts behind each workshop requirement for one character, plus the extras
+ * characters hold. A character's items only become extras once every
+ * workstation and Outpost level of theirs that needs them is built. Requirements can be workshop materials or ARC parts
  * (e.g. Bully Fragmenter), which live in different tables.
  */
 export function useWorkshopRequirements(characterId: number | null) {
@@ -36,25 +38,17 @@ export function useWorkshopRequirements(characterId: number | null) {
   );
 
   return useCallback((req: WorkshopRequirement): RequirementData => {
-    if (req.item_type === 'arc_part') {
-      const report = arcPartReportById[req.item_id];
-      return {
-        totalCount: report?.total_count ?? 0,
-        breakdown: (report?.character_breakdown ?? []).map((cb): WorkshopCharacterCount => ({
-          character_id: cb.character_id,
-          character_name: cb.character_name,
-          character_label: cb.character_label,
-          character_color: cb.character_color,
-          count: cb.count,
-        })),
-        activeCount: arcPartTrackingMap[req.item_id]?.count ?? 0,
-      };
-    }
-    const report = materialReportById[req.item_id];
+    const isArcPart = req.item_type === 'arc_part';
+    const breakdown: WorkshopCharacterCount[] =
+      (isArcPart ? arcPartReportById : materialReportById)[req.item_id]?.character_breakdown ?? [];
+    const activeCount = (isArcPart ? arcPartTrackingMap : materialTrackingMap)[req.item_id]?.count ?? 0;
+    const extras = breakdown.filter(cb => !cb.needed);
     return {
-      totalCount: report?.total_count ?? 0,
-      breakdown: report?.character_breakdown ?? [],
-      activeCount: materialTrackingMap[req.item_id]?.count ?? 0,
+      availableCount: extras
+        .filter(cb => cb.character_id !== characterId)
+        .reduce((sum, cb) => sum + cb.count, activeCount),
+      extras,
+      activeCount,
     };
-  }, [arcPartReportById, materialReportById, arcPartTrackingMap, materialTrackingMap]);
+  }, [characterId, arcPartReportById, materialReportById, arcPartTrackingMap, materialTrackingMap]);
 }
