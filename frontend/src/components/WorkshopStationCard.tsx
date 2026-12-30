@@ -56,7 +56,8 @@ function RequirementRow({
           )}
         </div>
 
-        {sortedExtras.length > 0 ? (
+        {/* Extras only matter while this character still has the level to build. */}
+        {!achieved && (sortedExtras.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {sortedExtras.map(cb => (
               <span
@@ -72,7 +73,7 @@ function RequirementRow({
           </div>
         ) : (
           <p className="text-xs text-arc-dim mt-1">No extras on any character</p>
-        )}
+        ))}
       </div>
 
       {/* On phones the counts and stepper drop to their own line, right-aligned. */}
