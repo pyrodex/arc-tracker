@@ -266,7 +266,7 @@ arc-tracker/
 
 ## Security
 
-- **Helmet.js** — CSP, X-Frame-Options, and other HTTP security headers (HSTS intentionally disabled; handled by the reverse proxy)
+- **Helmet.js** — CSP (scripts load only from the app itself; no inline scripts or `eval`), X-Frame-Options, and other HTTP security headers (HSTS intentionally disabled; handled by the reverse proxy)
 - **Rate limiting** — 300 req/min reads, 120 req/min writes per IP via `express-rate-limit`
 - **Parameterized SQL** — no SQL injection risk (`better-sqlite3` prepared statements)
 - **Non-root container user** — runs as `arcapp` (uid 1001)
