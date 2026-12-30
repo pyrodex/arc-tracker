@@ -845,6 +845,30 @@ app.get('/api/arc-parts/tracking/:characterId', (req, res) => {
   res.json(rows);
 });
 
+/**
+ * Items each character still needs for a workstation or Outpost level they
+ * haven't built, as "characterId:item_type:item_id". Those aren't extras yet.
+ */
+function neededItems() {
+  const needed = new Set(db.prepare(`
+    SELECT c.id as character_id, r.item_type, r.item_id
+    FROM characters c
+    CROSS JOIN workshop_requirements r
+    LEFT JOIN workshop_station_progress p
+      ON p.character_id = c.id AND p.station_id = r.station_id
+    WHERE r.level > COALESCE(p.level, 0)
+  `).all().map(r => `${r.character_id}:${r.item_type}:${r.item_id}`));
+
+  const outpostLevels = loadOutpostLevels();
+  for (const c of db.prepare('SELECT id, outpost_slots FROM characters').all()) {
+    for (const { level, requirements } of outpostLevels) {
+      if (level <= (c.outpost_slots ?? 0)) continue;
+      for (const r of requirements) needed.add(`${c.id}:${r.item_type}:${r.item_id}`);
+    }
+  }
+  return needed;
+}
+
 app.get('/api/reports/arc-parts', (req, res) => {
   const rows = db.prepare(`
     SELECT
@@ -874,9 +898,12 @@ app.get('/api/reports/arc-parts', (req, res) => {
     ORDER BY ap.sort_order, ap.name
   `).all();
 
+  const needed = neededItems();
   const result = rows.map(row => ({
     ...row,
-    character_breakdown: JSON.parse(row.character_breakdown).filter(cb => cb.count > 0),
+    character_breakdown: JSON.parse(row.character_breakdown)
+      .filter(cb => cb.count > 0)
+      .map(cb => ({ ...cb, needed: needed.has(`${cb.character_id}:arc_part:${row.part_id}`) })),
   }));
 
   res.json(result);
@@ -1068,9 +1095,12 @@ app.get('/api/reports/workshop-materials', (req, res) => {
     ORDER BY wm.name COLLATE NOCASE
   `).all();
 
+  const needed = neededItems();
   const result = rows.map(row => ({
     ...row,
-    character_breakdown: JSON.parse(row.character_breakdown).filter(cb => cb.count > 0),
+    character_breakdown: JSON.parse(row.character_breakdown)
+      .filter(cb => cb.count > 0)
+      .map(cb => ({ ...cb, needed: needed.has(`${cb.character_id}:material:${row.material_id}`) })),
   }));
 
   res.json(result);
