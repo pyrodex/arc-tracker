@@ -60,7 +60,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Per-character station levels** — mark each station's current level for a character with one click; completed levels are badged "Built", the next one is badged "Next"
 - **Material stockpile tracking** — track how many of each required material a character currently holds, with +/– controls or direct input
 - **Have vs. need** *(v2.0.0)* — every requirement leads with the current character's own count against the amount needed ("need 3 more"), or how many there are with other characters' extras when those would cover it. A character's materials count as extras only once every workstation and Outpost level of theirs that needs them is built. Each unbuilt level is marked **Ready to build**, **Ready if pooled**, or **Short N items**; built levels don't show extras or nag about materials already spent
-- **Quick "which character has it" reference** — each material on an unbuilt level lists the characters holding extras of it, so you know where to pull materials from before upgrading
+- **Quick "which character has it" reference** — each material the current character is short of on an unbuilt level lists the characters holding extras of it, so you know where to pull materials from before upgrading
 - **Shared ARC part counts** — requirements that are also Epic ARC parts (Bastion Cell, Bombardier Cell, Leaper Pulse Unit, Rocketeer Driver, Bully Fragmenter) reuse the same count tracked on the ARC Parts page instead of double-counting
 - **Search** — filter stations/materials by name
 
@@ -312,7 +312,7 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ### Unreleased
 
-- **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built don't list extras at all
+- **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
 - **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup
 - **Outpost slots per character**: the Characters page has an Outpost counter (0–4, starting at 0) beside the stash counters. The API enforces the range, and a new `outpost_slots` column is added on startup (existing characters start at 0)
 
