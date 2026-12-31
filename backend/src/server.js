@@ -988,6 +988,11 @@ app.get('/api/workshop/stations', (req, res) => {
   res.json(result);
 });
 
+// Every character's station levels, for the Dashboard.
+app.get('/api/workshop/progress', (req, res) => {
+  res.json(db.prepare('SELECT character_id, station_id, level FROM workshop_station_progress').all());
+});
+
 app.get('/api/workshop/progress/:characterId', (req, res) => {
   const characterId = parseInt(req.params.characterId, 10);
   if (!characterId) return res.status(400).json({ error: 'invalid characterId' });
