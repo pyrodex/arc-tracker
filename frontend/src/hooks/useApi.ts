@@ -340,6 +340,20 @@ export function useWorkshopProgress(characterId: number | null) {
   });
 }
 
+/** Station levels for every character, as character id -> station id -> level. */
+export function useAllWorkshopProgress() {
+  return useQuery({
+    queryKey: ['workshop-progress', 'all'],
+    queryFn: () => apiFetch<{ character_id: number; station_id: number; level: number }[]>('/api/workshop/progress'),
+    select: rows => {
+      const byCharacter: Record<number, WorkshopStationProgressMap> = {};
+      for (const r of rows) (byCharacter[r.character_id] ??= {})[r.station_id] = r.level;
+      return byCharacter;
+    },
+    staleTime: 10_000,
+  });
+}
+
 export function useWorkshopProgressMap(characterId: number | null) {
   const query = useWorkshopProgress(characterId);
   const map: WorkshopStationProgressMap = {};
@@ -361,6 +375,7 @@ export function useUpsertWorkshopProgress() {
       }),
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['workshop-progress', variables.character_id] });
+      qc.invalidateQueries({ queryKey: ['workshop-progress', 'all'] });
       // Building a level changes which materials count as extras.
       qc.invalidateQueries({ queryKey: ['reports', 'workshop-materials'] });
       qc.invalidateQueries({ queryKey: ['reports', 'arc-parts'] });

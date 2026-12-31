@@ -106,7 +106,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Quick entry** — `Ctrl+K` / `⌘K` or `/` from anywhere: type an item name, press Enter, type a count, press Enter. Covers blueprints and stencils (extras and learned), ARC parts, amplification components and workshop materials
 - **Counters** — hold − or + to repeat (it speeds up), saving once on release; rapid clicks all count
 - **Feedback** — failed saves show an error toast; deleting a build offers Undo
-- **What's next** — the Dashboard shows the current character's closest workshop upgrades (ready / ready if pooled / short), builds it could amplify, blueprints no character has learned, and spares one character holds that another still needs
+- **What's next** — the Dashboard shows the closest workshop upgrades and next Outpost level each character still needs materials for (if pooled / short), builds the current character could amplify, blueprints no character has learned, and spares one character holds that another still needs
 - **Readable** — 11px minimum for labels, 12px for text, and a dim text colour that meets WCAG AA contrast on every surface in both themes
 - **Modern design** — built with Tailwind CSS 4, smooth transitions, and consistent arc-themed color tokens
 
@@ -234,6 +234,7 @@ arc-tracker/
 | GET | `/api/arc-parts/tracking/:characterId` | ARC parts counts for a character |
 | POST | `/api/arc-parts/tracking` | Upsert an ARC part count for a character |
 | GET | `/api/workshop/stations` | All workshop stations with per-level material requirements |
+| GET | `/api/workshop/progress` | Current station levels for every character |
 | GET | `/api/workshop/progress/:characterId` | Current station levels for a character |
 | POST | `/api/workshop/progress` | Upsert a station's current level for a character (0 up to that station's max level) |
 | GET | `/api/workshop/materials/tracking/:characterId` | Workshop material counts for a character |
@@ -312,6 +313,7 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ### Unreleased
 
+- **What's next covers every character**: the Dashboard's workshop and Outpost cards list every character who still needs materials for an upgrade, whoever is selected. Finished upgrades, and ones a character already has everything for, are left out. Click a name to switch to that character
 - **Characters listed A→Z**: the character switcher, Dashboard, Characters page, Reports, and the extras on Workshop and Outpost list characters alphabetically instead of in the order they were added
 - **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
 - **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup

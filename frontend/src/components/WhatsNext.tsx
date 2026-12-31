@@ -5,6 +5,7 @@ import {
   useWorkshopStations,
   useOutpostReport,
   useWorkshopProgressMap,
+  useAllWorkshopProgress,
   useGunConfigs,
   useAmplificationComponents,
   useAmplificationTrackingMap,
@@ -14,12 +15,14 @@ import {
   useStencilExtrasReport,
 } from '../hooks/useApi';
 import { useActiveCharacter } from '../hooks/useActiveCharacter';
-import { useWorkshopRequirements } from '../hooks/useWorkshopRequirements';
-import { levelStatus } from './WorkshopStationCard';
-import type { CharacterExtras, CharacterLearnStatus } from '../types';
+import { useAllWorkshopRequirements } from '../hooks/useWorkshopRequirements';
+import { levelStatus, type LevelStatus } from './WorkshopStationCard';
+import type { Character, CharacterExtras, CharacterLearnStatus } from '../types';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const SHOWN = 5;
+/** Workshop upgrades listed per character when there are several. */
+const SHOWN_EACH = 2;
 
 function Panel({ icon, title, to, linkLabel, children, empty, character }: {
   icon: ReactNode; title: string; to: string; linkLabel: string; children: ReactNode; empty?: string | false;
@@ -45,6 +48,57 @@ function Panel({ icon, title, to, linkLabel, children, empty, character }: {
       </div>
       {empty ? <p className="text-sm text-arc-dim">{empty}</p> : children}
     </section>
+  );
+}
+
+interface Upgrade {
+  key: string;
+  name: string;
+  level: number;
+  note: string | null;
+  objectives: number;
+  status: LevelStatus;
+}
+
+/** One character's nearest upgrades they're short of materials for. The name opens the page with them selected. */
+function CharacterUpgrades({ character, to, onSelect, upgrades }: {
+  character: Character; to: string; onSelect: (id: number) => void; upgrades: Upgrade[];
+}) {
+  return (
+    <li>
+      <Link
+        to={to}
+        onClick={() => onSelect(character.id)}
+        className="inline-flex max-w-full items-center gap-1.5 text-xs font-semibold hover:underline"
+        style={{ color: character.color }}
+        title={`Switch to ${character.name}`}
+      >
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: character.color }} />
+        <span className="truncate">{character.name}</span>
+      </Link>
+      <ul className="space-y-2 mt-1">
+        {upgrades.map(u => {
+          const short = u.status.missing.map(m => `${m.short}× ${m.name}`).join(', ');
+          return (
+            <li key={u.key} className="flex items-start gap-3 text-sm">
+              <span className="flex-1 min-w-0">
+                <span className="text-arc-text">{u.name}</span>
+                <span className="text-arc-dim"> → level {u.level}</span>
+                <span className="block text-xs text-arc-dim">Short {short}</span>
+                {u.note && <span className="block text-xs text-arc-dim">{u.note}</span>}
+                {u.objectives > 0 && (
+                  <span className="block text-xs text-arc-extra">Also needs {u.objectives} Sheltered Retreat objectives</span>
+                )}
+              </span>
+              <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full border
+                ${u.status.pooled ? 'text-arc-extra border-arc-extra/30 bg-arc-extra/10' : 'text-arc-muted border-arc-border'}`}>
+                {u.status.pooled ? 'If pooled' : `Short ${u.status.missing.length}`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </li>
   );
 }
 
@@ -75,32 +129,44 @@ function handovers<T extends { characters: CharacterLearnStatus[] }>(
 }
 
 /**
- * The Dashboard's "what can I do now" panel: the nearest workshop upgrades for
- * the current character, builds it could amplify, blueprints nobody has, and
- * spares worth handing to another character.
+ * The Dashboard's "what can I do now" panel: the nearest workshop and
+ * Outpost upgrades each character is short of materials for, builds the current character could amplify, blueprints
+ * nobody has, and spares worth handing to another character.
  */
 export default function WhatsNext() {
-  const { characters, activeCharId, activeChar } = useActiveCharacter();
+  const { characters, activeCharId, activeChar, setActiveCharId } = useActiveCharacter();
 
   // ── Workshop ────────────────────────────────────────────────────────────────
   const { data: stations = [] } = useWorkshopStations();
   const { progressMap } = useWorkshopProgressMap(activeCharId);
-  const getRequirementData = useWorkshopRequirements(activeCharId);
+  const { data: allProgress } = useAllWorkshopProgress();
+  const requirementsFor = useAllWorkshopRequirements();
 
-  const upgrades = useMemo(() => stations.flatMap(st => {
-    const current = progressMap[st.id] ?? 0;
-    const next = st.levels.find(l => l.level === current + 1);
-    if (!next) return [];
-    const status = levelStatus(next.requirements, getRequirementData);
-    return [{ station: st.name, level: next.level, note: next.note, status }];
-  }).sort((a, b) =>
-    Number(b.status.missing.length === 0) - Number(a.status.missing.length === 0)
-    || Number(b.status.pooled) - Number(a.status.pooled)
-    || a.status.missing.length - b.status.missing.length), [stations, progressMap, getRequirementData]);
+  const workshop = useMemo(() => !allProgress ? [] : characters.flatMap(character => {
+    const getRequirementData = requirementsFor(character.id);
+    const upgrades = stations.flatMap((st): Upgrade[] => {
+      const next = st.levels.find(l => l.level === (allProgress[character.id]?.[st.id] ?? 0) + 1);
+      if (!next) return [];
+      const status = levelStatus(next.requirements, getRequirementData);
+      if (!status.missing.length) return [];
+      return [{ key: st.slug, name: st.name, level: next.level, note: next.note, objectives: 0, status }];
+    }).sort((a, b) =>
+      Number(b.status.pooled) - Number(a.status.pooled)
+      || a.status.missing.length - b.status.missing.length)
+      .slice(0, characters.length === 1 ? SHOWN : SHOWN_EACH);
+    return upgrades.length ? [{ character, upgrades }] : [];
+  }), [characters, stations, allProgress, requirementsFor]);
 
   // ── Outpost ─────────────────────────────────────────────────────────────────
   const { data: outpostReport } = useOutpostReport();
-  const outpost = outpostReport?.characters.find(c => c.character_id === activeCharId);
+  const outposts = useMemo(() => characters.flatMap(character => {
+    const next = outpostReport?.characters.find(c => c.character_id === character.id)?.next;
+    if (!next) return [];
+    const status = levelStatus(next.requirements, requirementsFor(character.id));
+    if (!status.missing.length) return [];
+    const upgrade: Upgrade = { key: 'outpost', name: 'Outpost', level: next.level, note: next.note, objectives: next.objectives.length, status };
+    return [{ character, upgrades: [upgrade] }];
+  }), [characters, outpostReport, requirementsFor]);
 
   // ── Amplification ───────────────────────────────────────────────────────────
   const { data: configs = [] } = useGunConfigs(activeCharId);
@@ -146,62 +212,26 @@ export default function WhatsNext() {
           icon={<Wrench className="w-4 h-4 text-sky-400" />}
           title="Closest workshop upgrades"
           to="/workshop" linkLabel="Workshop"
-          character={activeChar}
-          empty={upgrades.length === 0 && 'Every station is at its max level.'}
+          empty={!!allProgress && stations.length > 0 && workshop.length === 0 && 'No character needs materials for a station upgrade.'}
         >
-          <ul className="space-y-2">
-            {upgrades.slice(0, SHOWN).map(u => {
-              const ready = u.status.missing.length === 0;
-              return (
-                <li key={u.station} className="flex items-start gap-3 text-sm">
-                  <span className="flex-1 min-w-0">
-                    <span className="text-arc-text">{u.station}</span>
-                    <span className="text-arc-dim"> → level {u.level}</span>
-                    {!ready && (
-                      <span className="block text-xs text-arc-dim truncate" title={u.status.missing.map(m => `${m.short}× ${m.name}`).join(', ')}>
-                        Short {u.status.missing.map(m => `${m.short}× ${m.name}`).join(', ')}
-                      </span>
-                    )}
-                    {u.note && <span className="block text-xs text-arc-dim">{u.note}</span>}
-                  </span>
-                  <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full border
-                    ${ready ? 'text-arc-learned border-arc-learned/30 bg-arc-learned/10'
-                      : u.status.pooled ? 'text-arc-extra border-arc-extra/30 bg-arc-extra/10'
-                        : 'text-arc-muted border-arc-border'}`}>
-                    {ready ? 'Ready' : u.status.pooled ? 'If pooled' : `Short ${u.status.missing.length}`}
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="space-y-4">
+            {workshop.map(w => (
+              <CharacterUpgrades key={w.character.id} character={w.character} to="/workshop" onSelect={setActiveCharId} upgrades={w.upgrades} />
+            ))}
           </ul>
         </Panel>
 
         <Panel
           icon={<House className="w-4 h-4 text-teal-400" />}
-          title={outpost?.next ? `Outpost → level ${outpost.next.level}` : 'Outpost'}
+          title="Next Outpost upgrades"
           to="/outpost" linkLabel="Outpost"
-          character={activeChar}
-          empty={outpost && !outpost.next && 'The Outpost is fully upgraded.'}
+          empty={!!outpostReport && outposts.length === 0 && 'No character needs materials for the Outpost.'}
         >
-          {outpost?.next && (
-            <>
-              {outpost.next.note && <p className="text-xs text-arc-dim mb-2">{outpost.next.note}</p>}
-              <ul className="space-y-2">
-                {outpost.next.requirements.map(r => (
-                  <li key={`${r.item_type}-${r.item_id}`} className="flex items-center gap-3 text-sm">
-                    <span className="flex-1 min-w-0 truncate text-arc-text">{r.name}</span>
-                    <span className={`shrink-0 text-xs tabular-nums ${r.short === 0 ? 'text-arc-learned' : 'text-arc-dim'}`}>
-                      {r.short === 0 && <Check className="w-3 h-3 inline -mt-0.5 mr-0.5" />}
-                      {r.held}/{r.qty_required}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {outpost.next.objectives.length > 0 && (
-                <p className="text-xs text-arc-extra mt-2">Also needs {outpost.next.objectives.length} Sheltered Retreat objectives.</p>
-              )}
-            </>
-          )}
+          <ul className="space-y-4">
+            {outposts.map(o => (
+              <CharacterUpgrades key={o.character.id} character={o.character} to="/outpost" onSelect={setActiveCharId} upgrades={o.upgrades} />
+            ))}
+          </ul>
         </Panel>
 
         <Panel
