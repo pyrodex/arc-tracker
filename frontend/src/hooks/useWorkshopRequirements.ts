@@ -16,15 +16,8 @@ export interface RequirementData {
   activeCount: number;
 }
 
-/**
- * Counts behind each workshop requirement for one character, plus the extras
- * characters hold. A character's items only become extras once every
- * workstation and Outpost level of theirs that needs them is built. Requirements can be workshop materials or ARC parts
- * (e.g. Bully Fragmenter), which live in different tables.
- */
-export function useWorkshopRequirements(characterId: number | null) {
-  const { trackingMap: materialTrackingMap } = useWorkshopMaterialsTrackingMap(characterId);
-  const { trackingMap: arcPartTrackingMap } = useArcPartsTrackingMap(characterId);
+/** Who holds a requirement: a workshop material or an ARC part, which live in different tables. */
+function useHoldings() {
   const { data: materialsReport = [] } = useWorkshopMaterialsReport();
   const { data: arcPartsReport = [] } = useArcPartsReport();
 
@@ -37,18 +30,45 @@ export function useWorkshopRequirements(characterId: number | null) {
     [arcPartsReport],
   );
 
+  return useCallback((req: WorkshopRequirement): WorkshopCharacterCount[] =>
+    (req.item_type === 'arc_part' ? arcPartReportById : materialReportById)[req.item_id]?.character_breakdown ?? [],
+  [arcPartReportById, materialReportById]);
+}
+
+function requirementData(breakdown: WorkshopCharacterCount[], characterId: number | null, activeCount: number): RequirementData {
+  const extras = breakdown.filter(cb => !cb.needed);
+  return {
+    availableCount: extras
+      .filter(cb => cb.character_id !== characterId)
+      .reduce((sum, cb) => sum + cb.count, activeCount),
+    extras,
+    activeCount,
+  };
+}
+
+/**
+ * Counts behind each workshop requirement for one character, plus the extras
+ * characters hold. A character's items only become extras once every
+ * workstation and Outpost level of theirs that needs them is built.
+ */
+export function useWorkshopRequirements(characterId: number | null) {
+  const { trackingMap: materialTrackingMap } = useWorkshopMaterialsTrackingMap(characterId);
+  const { trackingMap: arcPartTrackingMap } = useArcPartsTrackingMap(characterId);
+  const holdings = useHoldings();
+
   return useCallback((req: WorkshopRequirement): RequirementData => {
-    const isArcPart = req.item_type === 'arc_part';
-    const breakdown: WorkshopCharacterCount[] =
-      (isArcPart ? arcPartReportById : materialReportById)[req.item_id]?.character_breakdown ?? [];
-    const activeCount = (isArcPart ? arcPartTrackingMap : materialTrackingMap)[req.item_id]?.count ?? 0;
-    const extras = breakdown.filter(cb => !cb.needed);
-    return {
-      availableCount: extras
-        .filter(cb => cb.character_id !== characterId)
-        .reduce((sum, cb) => sum + cb.count, activeCount),
-      extras,
-      activeCount,
-    };
-  }, [characterId, arcPartReportById, materialReportById, arcPartTrackingMap, materialTrackingMap]);
+    const trackingMap = req.item_type === 'arc_part' ? arcPartTrackingMap : materialTrackingMap;
+    return requirementData(holdings(req), characterId, trackingMap[req.item_id]?.count ?? 0);
+  }, [characterId, holdings, arcPartTrackingMap, materialTrackingMap]);
+}
+
+/** The same counts for any character, for views that cover all of them. */
+export function useAllWorkshopRequirements() {
+  const holdings = useHoldings();
+
+  return useCallback((characterId: number) => (req: WorkshopRequirement): RequirementData => {
+    const breakdown = holdings(req);
+    const held = breakdown.find(cb => cb.character_id === characterId)?.count ?? 0;
+    return requirementData(breakdown, characterId, held);
+  }, [holdings]);
 }
