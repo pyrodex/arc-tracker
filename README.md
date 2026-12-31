@@ -122,7 +122,7 @@ docker compose -f docker-compose.ghcr.yml up -d
 Pin to a specific release:
 
 ```bash
-IMAGE_TAG=v2.0.0 docker compose -f docker-compose.ghcr.yml up -d
+IMAGE_TAG=v2.1.0 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
 Open <http://localhost:3001>
@@ -311,13 +311,16 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ## Changelog
 
-### Unreleased
+### v2.1.0
 
 - **What's next covers every character**: the Dashboard's workshop and Outpost cards list every character who still needs materials for an upgrade, whoever is selected. Finished upgrades, and ones a character already has everything for, are left out. Click a name to switch to that character
 - **Characters listed A→Z**: the character switcher, Dashboard, Characters page, Reports, and the extras on Workshop and Outpost list characters alphabetically instead of in the order they were added
 - **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
 - **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup
 - **Outpost slots per character**: the Characters page has an Outpost counter (0–4, starting at 0) beside the stash counters. The API enforces the range, and a new `outpost_slots` column is added on startup (existing characters start at 0)
+- **Primary characters first**: the character switcher lists primary characters, then sub-characters, each A→Z
+- **Release image tags**: images are published with the `v` too (`v2.1.0` as well as `2.1.0`), so `IMAGE_TAG=v2.1.0` works. Releases before this one only have the tag without it, e.g. `IMAGE_TAG=2.0.0`
+- **Security**: the content security policy blocks inline scripts and `eval`, the icon downloader limits redirects and response size, and dependencies with known advisories are updated (body-parser, qs, semver, minimatch)
 
 ### v2.0.0
 
