@@ -32,7 +32,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 
 ### Characters
 - **Multi-character support** — add as many characters as you need
-- **Parent/child hierarchy** *(new in v1.2.0)* — link alts and mules under a main character; the Characters page groups parents with nested children sorted A→Z
+- **Parent/child hierarchy** *(new in v1.2.0)* — link alts and mules under a main character; the Characters page groups parents with nested children, both sorted A→Z
 - **Multi-select labels** — assign one or more labels per character from presets (Wipe, Non-Wipe, Mule, PvP, PvE, HC, Leveling, Trade) or create custom labels
 - **Color coding** — pick from preset colors or a custom color picker; colors appear throughout the UI
 - **Notes** — optional free-text notes per character
@@ -312,6 +312,7 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ### Unreleased
 
+- **Characters listed A→Z**: the character switcher, Dashboard, Characters page, Reports, and the extras on Workshop and Outpost list characters alphabetically instead of in the order they were added
 - **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
 - **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup
 - **Outpost slots per character**: the Characters page has an Outpost counter (0–4, starting at 0) beside the stash counters. The API enforces the range, and a new `outpost_slots` column is added on startup (existing characters start at 0)

@@ -152,7 +152,7 @@ function validateParentId(parentId, characterId) {
 
 app.get('/api/characters', (req, res) => {
   const characters = db.prepare(
-    'SELECT * FROM characters ORDER BY sort_order, created_at'
+    'SELECT * FROM characters ORDER BY name COLLATE NOCASE, id'
   ).all();
   res.json(characters);
 });
@@ -321,7 +321,7 @@ app.get('/api/characters/activity', (req, res) => {
   `).all();
 
   const characters = db.prepare(
-    'SELECT id FROM characters ORDER BY sort_order, created_at'
+    'SELECT id FROM characters ORDER BY name COLLATE NOCASE, id'
   ).all();
 
   const byCharacter = new Map(
@@ -452,7 +452,7 @@ app.get('/api/reports/summary', (req, res) => {
     LEFT JOIN blueprint_tracking bt ON bt.character_id = c.id
     LEFT JOIN blueprints b ON b.id = bt.blueprint_id AND b.in_game = 1
     GROUP BY c.id
-    ORDER BY c.sort_order, c.created_at
+    ORDER BY c.name COLLATE NOCASE, c.id
   `).all(totalBlueprints);
 
   // Attach ARC parts totals + value per character
@@ -531,7 +531,7 @@ app.get('/api/reports/summary', (req, res) => {
 });
 
 app.get('/api/reports/unlearned', (req, res) => {
-  const characters = db.prepare('SELECT * FROM characters ORDER BY sort_order, created_at').all();
+  const characters = db.prepare('SELECT * FROM characters ORDER BY name COLLATE NOCASE, id').all();
 
   const blueprints = db.prepare(`
     SELECT b.id, b.name, b.slug, b.category, b.map, b.condition
@@ -582,6 +582,7 @@ app.get('/api/reports/extras', (req, res) => {
           'character_color', c.color,
           'extras', bt.extras
         )
+        ORDER BY c.name COLLATE NOCASE, c.id
       ) as character_breakdown
     FROM blueprint_tracking bt
     JOIN blueprints b ON b.id = bt.blueprint_id
@@ -663,7 +664,7 @@ app.post('/api/stencils/tracking', (req, res) => {
 });
 
 app.get('/api/reports/stencils/unlearned', (req, res) => {
-  const characters = db.prepare('SELECT * FROM characters ORDER BY sort_order, created_at').all();
+  const characters = db.prepare('SELECT * FROM characters ORDER BY name COLLATE NOCASE, id').all();
   const stencils = db.prepare(
     'SELECT id, name, slug, rarity, weapons FROM stencils ORDER BY sort_order, name COLLATE NOCASE'
   ).all();
@@ -703,6 +704,7 @@ app.get('/api/reports/stencils/extras', (req, res) => {
           'character_color', c.color,
           'extras', st.extras
         )
+        ORDER BY c.name COLLATE NOCASE, c.id
       ) as character_breakdown
     FROM stencil_tracking st
     JOIN stencils s   ON s.id = st.stencil_id
@@ -800,6 +802,7 @@ app.get('/api/reports/amplification', (req, res) => {
           'count',           at.count,
           'value',           at.count * COALESCE(ac.sell_value, 0)
         )
+        ORDER BY c.name COLLATE NOCASE, c.id
       ) as character_breakdown
     FROM amplification_tracking at
     JOIN amplification_components ac ON ac.id = at.component_id
@@ -889,6 +892,7 @@ app.get('/api/reports/arc-parts', (req, res) => {
           'count',           apt.count,
           'value',           apt.count * ap.sell_value
         )
+        ORDER BY c.name COLLATE NOCASE, c.id
       ) as character_breakdown
     FROM arc_parts_tracking apt
     JOIN arc_parts ap ON ap.id = apt.part_id
@@ -1086,6 +1090,7 @@ app.get('/api/reports/workshop-materials', (req, res) => {
           'character_color', c.color,
           'count',           wmt.count
         )
+        ORDER BY c.name COLLATE NOCASE, c.id
       ) as character_breakdown
     FROM workshop_material_tracking wmt
     JOIN workshop_materials wm ON wm.id = wmt.material_id
@@ -1143,7 +1148,7 @@ app.get('/api/outpost', (req, res) => {
 // to reach the top level.
 app.get('/api/reports/outpost', (req, res) => {
   const levels = loadOutpostLevels();
-  const characters = db.prepare('SELECT * FROM characters ORDER BY sort_order, created_at').all();
+  const characters = db.prepare('SELECT * FROM characters ORDER BY name COLLATE NOCASE, id').all();
 
   const held = new Map([
     ...db.prepare('SELECT character_id, material_id, count FROM workshop_material_tracking').all()
@@ -1667,7 +1672,7 @@ app.delete('/api/gun-configs/:id', (req, res) => {
 });
 
 app.get('/api/reports/gun-configs', (req, res) => {
-  const characters = db.prepare('SELECT * FROM characters ORDER BY sort_order, created_at').all();
+  const characters = db.prepare('SELECT * FROM characters ORDER BY name COLLATE NOCASE, id').all();
   const configIds = db.prepare('SELECT id, character_id FROM gun_configs').all();
 
   const byCharacter = new Map(characters.map(c => [c.id, []]));
