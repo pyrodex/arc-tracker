@@ -34,6 +34,8 @@ export default function CharacterSwitcher({ className = '' }: { className?: stri
 
   if (!activeChar) return null;
   const single = characters.length === 1;
+  // Primary characters first, then sub-characters. Both keep the A→Z order they arrive in.
+  const ordered = [...characters.filter(c => c.parent_id == null), ...characters.filter(c => c.parent_id != null)];
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -64,7 +66,7 @@ export default function CharacterSwitcher({ className = '' }: { className?: stri
           role="menu"
           className="absolute left-0 top-full mt-1.5 z-40 w-64 max-h-80 overflow-auto card shadow-2xl p-1 animate-fade-in"
         >
-          {characters.map(char => {
+          {ordered.map(char => {
             const active = char.id === activeChar.id;
             return (
               <button

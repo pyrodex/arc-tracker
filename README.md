@@ -102,7 +102,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 ### UI & Themes
 - **Dark, Light, and System/Auto** color schemes — toggle between dark (default), light, or follow the OS preference; choice persisted in `localStorage`
 - **Responsive layout** — sidebar navigation with the official ARC Raiders icon; on phones it becomes a slide-out menu behind a top bar, and pages scroll as a whole
-- **One character choice everywhere** — pick the character once from the switcher on any tracking page; Blueprints, Stencils, ARC Parts, Amplification, Workshop and Loadouts all follow it, and it's remembered between visits. `?character=<id>` links select a character on arrival
+- **One character choice everywhere** — pick the character once from the switcher on any tracking page; Blueprints, Stencils, ARC Parts, Amplification, Workshop and Loadouts all follow it, and it's remembered between visits. The list shows primary characters first, then sub-characters, each A→Z. `?character=<id>` links select a character on arrival
 - **Quick entry** — `Ctrl+K` / `⌘K` or `/` from anywhere: type an item name, press Enter, type a count, press Enter. Covers blueprints and stencils (extras and learned), ARC parts, amplification components and workshop materials
 - **Counters** — hold − or + to repeat (it speeds up), saving once on release; rapid clicks all count
 - **Feedback** — failed saves show an error toast; deleting a build offers Undo
