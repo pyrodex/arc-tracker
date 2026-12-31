@@ -122,7 +122,7 @@ docker compose -f docker-compose.ghcr.yml up -d
 Pin to a specific release:
 
 ```bash
-IMAGE_TAG=v2.0.0 docker compose -f docker-compose.ghcr.yml up -d
+IMAGE_TAG=v2.1.0 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
 Open <http://localhost:3001>
@@ -311,13 +311,40 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ## Changelog
 
-### Unreleased
+### v2.1.0
 
-- **What's next covers every character**: the Dashboard's workshop and Outpost cards list every character who still needs materials for an upgrade, whoever is selected. Finished upgrades, and ones a character already has everything for, are left out. Click a name to switch to that character
-- **Characters listed A→Z**: the character switcher, Dashboard, Characters page, Reports, and the extras on Workshop and Outpost list characters alphabetically instead of in the order they were added
-- **Extras wait for unbuilt levels**: Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
-- **Outpost tracker**: a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Existing Outpost slot counts are used as the level, seven materials (with icons) are added, and an `outpost_updated_at` column is added on startup
-- **Outpost slots per character**: the Characters page has an Outpost counter (0–4, starting at 0) beside the stash counters. The API enforces the range, and a new `outpost_slots` column is added on startup (existing characters start at 0)
+Tracks each character's Outpost, shows on the Dashboard what every character still needs, and only counts materials as extras once their owner is done with them.
+
+#### Highlights
+- **Outpost tracker** — a new Outpost page with each character's level (0–4), the materials every level costs against what the character holds, and the Sheltered Retreat objectives. The Dashboard gains an Outposts card, a level on each character and an Outpost panel under What's next; Reports gains an Outpost tab. Material counts are shared with the Workshop
+- **What's next covers every character** — the Dashboard's workshop and Outpost cards list every character who still needs materials for an upgrade, whoever is selected. Finished upgrades, and ones a character already has everything for, are left out. Click a name to switch to that character
+- **Extras wait for unbuilt levels** — Workshop, Outpost and What's next no longer offer a character's materials as extras while that character still has a workstation or Outpost level to build that needs them. Levels the current character has built, and materials they already have enough of, don't list extras at all
+
+#### New
+- **Outpost level on the Characters page** — a counter (0–4, starting at 0) beside the stash counters. The API enforces the range
+- **Outpost materials** — seven new materials with icons, also available in Quick entry
+- **API** — `GET /api/outpost`, `GET /api/reports/outpost`, and `GET /api/workshop/progress` for every character's station levels
+
+#### Improvements
+- **Characters listed A→Z** — the Dashboard, Characters page, Reports, and the extras on Workshop and Outpost list characters alphabetically instead of in the order they were added
+- **Primary characters first** — the character switcher lists primary characters, then sub-characters, each A→Z
+- **Named cards** — "Builds you could amplify" on the Dashboard says which character it's about
+
+#### Fixes
+- **Release image tags** — images are published with the `v` too (`v2.1.0` as well as `2.1.0`), so `IMAGE_TAG=v2.1.0` works. Releases before this one only have the tag without it, e.g. `IMAGE_TAG=2.0.0`
+
+#### Security
+- **Content security policy** — inline scripts and `eval` are blocked
+- **Icon downloader** — stops after 5 redirects, refuses redirects from HTTPS to HTTP or to anything that isn't a web address, and caps each download at 10 MB
+- **Docker image** — Alpine security fixes are installed on every published build instead of being skipped by the build cache, which brings in the `musl` fix for CVE-2026-107891
+- **Backend dependencies** — body-parser 1.20.9 (GHSA-27r3-jxmh-p828, denial of service), qs 6.16.3 and semver 7.8.6; for development only, nodemon 3.1.15 and minimatch 11.0.31
+
+#### Under the hood
+- **GitHub Actions** — third-party actions are pinned to exact commits instead of movable tags, and updated
+- **Frontend dependencies** — `@tanstack/react-query` 5.104.3 → 5.108.9, `react-router-dom` 7.18.4 → 7.18.8, Tailwind CSS 4.3.3 → 4.3.5, Vite 6.4.4 → 6.4.6, PostCSS 8.5.30 → 8.5.35; lockfiles refreshed
+
+#### Upgrade notes
+- **Database** — migrations run automatically on startup: new `outpost_slots` and `outpost_updated_at` columns on characters, and the seven Outpost materials. Everyone starts at Outpost level 0, so set each character's level once. No manual steps
 
 ### v2.0.0
 
