@@ -39,7 +39,7 @@ function groupCharactersByParent(characters: Character[]): CharacterGroup[] {
 
   const parents = characters
     .filter(c => c.parent_id == null || !idSet.has(c.parent_id))
-    .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return parents.map(parent => ({
     parent,

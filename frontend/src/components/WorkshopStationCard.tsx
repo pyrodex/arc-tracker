@@ -31,7 +31,7 @@ function RequirementRow({
   // count; extras other characters hold show what could be pooled.
   const met = data.activeCount >= requirement.qty_required;
   const pooledMet = !met && data.availableCount >= requirement.qty_required;
-  const sortedExtras = [...data.extras].sort((a, b) => b.count - a.count);
+  const sortedExtras = [...data.extras].sort((a, b) => a.character_name.localeCompare(b.character_name));
 
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 py-2.5 px-3 rounded-lg hover:bg-arc-hover/30 transition-colors">
