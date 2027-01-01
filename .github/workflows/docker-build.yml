@@ -298,7 +298,7 @@ jobs:
           cd frontend && npm install --package-lock-only --ignore-scripts && cd ..
 
       - name: Open PR if lock files changed
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           commit-message: "chore: refresh package-lock.json files"
           branch: chore/refresh-lockfiles
