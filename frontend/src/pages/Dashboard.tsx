@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Users, BookOpen, ChevronRight, Trophy, Cpu, Crosshair, SprayCan, Zap, House } from 'lucide-react';
-import { useSummary, useCharacters } from '../hooks/useApi';
+import { useSummary, useCharacters, useWorkshopStations, useAllWorkshopProgress } from '../hooks/useApi';
 import { useActiveCharacter } from '../hooks/useActiveCharacter';
 import WhatsNext from '../components/WhatsNext';
+import type { WorkshopStation, WorkshopStationProgressMap } from '../types';
 
 function ProgressBar({ value, max, color = 'rgb(var(--arc-accent))' }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -25,11 +26,43 @@ function LabelPills({ label }: { label: string | null }) {
   );
 }
 
+/** Workstation levels built, overall and per station. */
+function WorkstationProgress({ stations, levels, color }: {
+  stations: WorkshopStation[]; levels: WorkshopStationProgressMap; color: string;
+}) {
+  const rows = stations.map(st => {
+    const max = Math.max(0, ...st.levels.map(l => l.level));
+    return { id: st.id, name: st.name, max, level: Math.min(levels[st.id] ?? 0, max) };
+  });
+  const built = rows.reduce((sum, r) => sum + r.level, 0);
+  const total = rows.reduce((sum, r) => sum + r.max, 0);
+
+  return (
+    <div className="mt-3 pt-3 border-t border-arc-border/60">
+      <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+        <span className="text-arc-muted">Workstations</span>
+        <span className="text-arc-dim tabular-nums">{built} / {total} levels</span>
+      </div>
+      <ProgressBar value={built} max={total} color={color} />
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mt-2">
+        {rows.map(r => (
+          <span key={r.id} className={`flex justify-between gap-2 ${r.level === r.max ? 'text-arc-learned' : r.level > 0 ? 'text-arc-muted' : 'text-arc-dim'}`}>
+            <span className="truncate">{r.name}</span>
+            <span className="shrink-0 tabular-nums">{r.level}/{r.max}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { activeCharId, setActiveCharId } = useActiveCharacter();
   const summary    = useSummary();
   const characters = useCharacters();
+  const { data: stations = [] } = useWorkshopStations();
+  const { data: workshopLevels } = useAllWorkshopProgress();
   const hasCharacters = (characters.data?.length ?? 0) > 0;
 
   // Loadout totals ride along on the summary payload, so the Dashboard still
@@ -138,7 +171,7 @@ export default function Dashboard() {
                 <button
                   key={char.id}
                   type="button"
-                  className={`card p-4 text-left hover:border-arc-muted/40 transition-colors ${char.id === activeCharId ? 'ring-1 ring-arc-accent/40' : ''}`}
+                  className={`card p-4 flex flex-col text-left hover:border-arc-muted/40 transition-colors ${char.id === activeCharId ? 'ring-1 ring-arc-accent/40' : ''}`}
                   onClick={() => { setActiveCharId(char.id); navigate('/blueprints'); }}
                   title={`Switch to ${char.name} and open Blueprints`}
                 >
@@ -182,6 +215,10 @@ export default function Dashboard() {
                       )}
                     </div>
                   </div>
+
+                  {workshopLevels && stations.length > 0 && (
+                    <WorkstationProgress stations={stations} levels={workshopLevels[char.id] ?? {}} color={char.color} />
+                  )}
                 </button>
               );
             })}
