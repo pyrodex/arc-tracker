@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { UserPlus, Pencil, Trash2, Users, Minus, Plus, AlertTriangle, BookCheck, BookX, Layers, Cpu, SprayCan, Zap } from 'lucide-react';
 import type { Character, CharacterActivity, SummaryCharacter } from '../types';
 import { useCharacters, useCreateCharacter, useUpdateCharacter, useDeleteCharacter, useSummary, useActivity } from '../hooks/useApi';
+import { useSetLevel } from '../hooks/useSetLevel';
 import Modal from '../components/Modal';
 import CharacterForm from '../components/CharacterForm';
 import LastUpdated from '../components/LastUpdated';
@@ -286,6 +287,12 @@ export default function Characters() {
   const createChar = useCreateCharacter();
   const updateChar = useUpdateCharacter();
   const deleteChar = useDeleteCharacter();
+  const { setOutpostLevel } = useSetLevel();
+
+  const changeCounter = (char: Character, field: CounterField, value: number) => {
+    if (field === 'outpost_slots') setOutpostLevel(char, value);
+    else updateChar.mutate({ id: char.id, [field]: value });
+  };
 
   const statsById = Object.fromEntries(
     (summary?.characters ?? []).map(s => [s.id, s])
@@ -335,7 +342,7 @@ export default function Characters() {
                 activity={activityById[parent.id]}
                 onEdit={setEditTarget}
                 onDelete={setDeleteTarget}
-                onStashChange={(id, field, value) => updateChar.mutate({ id, [field]: value })}
+                onStashChange={(_, field, value) => changeCounter(parent, field, value)}
                 stashPending={updateChar.isPending}
               />
 
@@ -351,7 +358,7 @@ export default function Characters() {
                       parentName={parent.name}
                       onEdit={setEditTarget}
                       onDelete={setDeleteTarget}
-                      onStashChange={(id, field, value) => updateChar.mutate({ id, [field]: value })}
+                      onStashChange={(_, field, value) => changeCounter(child, field, value)}
                       stashPending={updateChar.isPending}
                     />
                   ))}

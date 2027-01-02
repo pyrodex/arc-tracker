@@ -60,6 +60,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Per-character station levels** — mark each station's current level for a character with one click; completed levels are badged "Built", the next one is badged "Next"
 - **Material stockpile tracking** — track how many of each required material a character currently holds, with +/– controls or direct input
 - **Have vs. need** *(v2.0.0)* — every requirement leads with the current character's own count against the amount needed ("need 3 more"), or how many there are with other characters' extras when those would cover it. A character's materials count as extras only once every workstation and Outpost level of theirs that needs them is built. Each unbuilt level is marked **Ready to build**, **Ready if pooled**, or **Short N items**; built levels don't show extras or nag about materials already spent
+- **Building uses up materials** — raising a station's level takes that level's materials (every level passed, if you skip some) off the character's counts and keeps what's left over: 6 held with 3 needed leaves 3. Counts stop at 0. A message lists what was used, with Undo. Lowering a level by hand doesn't give materials back. The Outpost works the same way
 - **Quick "which character has it" reference** — each material the current character is short of on an unbuilt level lists the characters holding extras of it, so you know where to pull materials from before upgrading
 - **Shared ARC part counts** — requirements that are also Epic ARC parts (Bastion Cell, Bombardier Cell, Leaper Pulse Unit, Rocketeer Driver, Bully Fragmenter) reuse the same count tracked on the ARC Parts page instead of double-counting
 - **Search** — filter stations/materials by name
@@ -220,7 +221,7 @@ arc-tracker/
 | GET | `/api/characters` | All characters |
 | GET | `/api/characters/activity` | Last-updated per character per tracked area (UTC) |
 | POST | `/api/characters` | Create a character (supports `parent_id`) |
-| PUT | `/api/characters/:id` | Update a character (supports `parent_id`, `normal_stash` 0–11, `nomad_stash` 0–2, `expedition_stash` 0–5, `outpost_slots` 0–4, the Outpost level) |
+| PUT | `/api/characters/:id` | Update a character (supports `parent_id`, `normal_stash` 0–11, `nomad_stash` 0–2, `expedition_stash` 0–5, `outpost_slots` 0–4, the Outpost level). Raising the Outpost level uses up its materials, listed in `level_up` |
 | DELETE | `/api/characters/:id` | Delete a character and all its tracking data |
 | GET | `/api/tracking/:characterId` | All blueprint tracking records for a character |
 | POST | `/api/tracking` | Upsert a single blueprint tracking record |
@@ -237,7 +238,7 @@ arc-tracker/
 | GET | `/api/workshop/stations` | All workshop stations with per-level material requirements |
 | GET | `/api/workshop/progress` | Current station levels for every character |
 | GET | `/api/workshop/progress/:characterId` | Current station levels for a character |
-| POST | `/api/workshop/progress` | Upsert a station's current level for a character (0 up to that station's max level) |
+| POST | `/api/workshop/progress` | Upsert a station's current level for a character (0 up to that station's max level). Raising it uses up the materials, listed in `level_up`; send those back as `return_items` with the old level to undo |
 | GET | `/api/workshop/materials/tracking/:characterId` | Workshop material counts for a character |
 | POST | `/api/workshop/materials/tracking` | Upsert a workshop material count for a character |
 | GET | `/api/outpost` | Outpost levels with objectives and material requirements |
@@ -314,6 +315,7 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 
 ### Unreleased
 
+- **Building uses up materials**: raising a workstation or Outpost level takes its materials off the character's counts and keeps what's left over. A message lists what was used, with Undo
 - **Workstation progress on the Dashboard**: each Character Progress card shows the workstation levels built, overall and for every station
 - **Links on Character Progress cards**: blueprints, stencils, Outpost, ARC parts, amplification, guns and workstations each open their own page with that character selected; the name opens Characters
 - **Fixed**: after opening a character's Outpost from Reports, the character switcher couldn't change to another character
