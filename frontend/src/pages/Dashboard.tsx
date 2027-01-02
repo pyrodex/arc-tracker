@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Users, BookOpen, ChevronRight, Trophy, Cpu, Crosshair, SprayCan, Zap, House } from 'lucide-react';
 import { useSummary, useCharacters, useWorkshopStations, useAllWorkshopProgress } from '../hooks/useApi';
 import { useActiveCharacter } from '../hooks/useActiveCharacter';
@@ -38,9 +38,9 @@ function WorkstationProgress({ stations, levels, color }: {
   const total = rows.reduce((sum, r) => sum + r.max, 0);
 
   return (
-    <div className="mt-3 pt-3 border-t border-arc-border/60">
+    <div>
       <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-        <span className="text-arc-muted">Workstations</span>
+        <span className="text-arc-muted group-hover:underline">Workstations</span>
         <span className="text-arc-dim tabular-nums">{built} / {total} levels</span>
       </div>
       <ProgressBar value={built} max={total} color={color} />
@@ -167,59 +167,80 @@ export default function Dashboard() {
               const pct = char.total_blueprints > 0
                 ? Math.round((char.learned_count / char.total_blueprints) * 100) : 0;
 
+              const open = (to: string, area: string) => ({
+                to,
+                title: `Open ${area} for ${char.name}`,
+                onClick: () => setActiveCharId(char.id),
+              });
+
               return (
-                <button
+                <div
                   key={char.id}
-                  type="button"
-                  className={`card p-4 flex flex-col text-left hover:border-arc-muted/40 transition-colors ${char.id === activeCharId ? 'ring-1 ring-arc-accent/40' : ''}`}
-                  onClick={() => { setActiveCharId(char.id); navigate('/blueprints'); }}
-                  title={`Switch to ${char.name} and open Blueprints`}
+                  className={`card p-4 ${char.id === activeCharId ? 'ring-1 ring-arc-accent/40' : ''}`}
                 >
-                  <div className="flex items-start gap-3 mb-3">
+                  <div className="flex items-start gap-3 mb-2">
                     <div className="w-3 h-3 rounded-full shrink-0 mt-1" style={{ backgroundColor: char.color }} />
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-arc-text truncate">{char.name}</span>
-                        <span className="text-sm font-bold text-arc-text shrink-0">{pct}%</span>
+                        <Link {...open('/characters', 'Characters')} className="text-sm font-medium text-arc-text truncate hover:underline">{char.name}</Link>
+                        <Link {...open('/blueprints', 'Blueprints')} className="text-sm font-bold text-arc-text shrink-0 hover:underline">{pct}%</Link>
                       </div>
                       <LabelPills label={char.label} />
                     </div>
                   </div>
 
-                  <ProgressBar value={char.learned_count} max={char.total_blueprints} color={char.color} />
+                  {/* Same target as the percentage, so keyboards and screen readers skip it. */}
+                  <Link {...open('/blueprints', 'Blueprints')} className="block py-1" tabIndex={-1} aria-hidden="true">
+                    <ProgressBar value={char.learned_count} max={char.total_blueprints} color={char.color} />
+                  </Link>
 
-                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-arc-dim mt-2">
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-arc-dim mt-1">
                     <span>
-                      {char.learned_count} / {char.total_blueprints} learned
+                      <Link {...open('/blueprints', 'Blueprints')} className="hover:underline">{char.learned_count} / {char.total_blueprints} learned</Link>
                       {char.total_stencils > 0 && (
-                        <span className="text-fuchsia-400" title={`${char.stencil_extras} spare stencil${char.stencil_extras === 1 ? '' : 's'}`}>
-                          {' · '}{char.stencils_learned} / {char.total_stencils} stencils
-                        </span>
+                        <>
+                          {' · '}
+                          <Link {...open('/stencils', `Stencils (${char.stencil_extras} spare)`)} className="text-fuchsia-400 hover:underline">
+                            {char.stencils_learned} / {char.total_stencils} stencils
+                          </Link>
+                        </>
                       )}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={char.outpost_level > 0 ? 'text-teal-400' : ''}>
+                      <Link {...open('/outpost', 'Outpost')} className={`hover:underline ${char.outpost_level > 0 ? 'text-teal-400' : ''}`}>
                         {char.outpost_level > 0 ? `Outpost ${char.outpost_level}/${maxOutpost}` : 'Outpost locked'}
-                      </span>
-                      {char.total_extras > 0 && <span className="text-arc-extra">{char.total_extras} extras</span>}
-                      {char.total_arc_parts > 0 && <span className="text-purple-400">{char.total_arc_parts} ARC parts</span>}
+                      </Link>
+                      {char.total_extras > 0 && (
+                        <Link {...open('/blueprints', 'Blueprints')} className="text-arc-extra hover:underline">{char.total_extras} extras</Link>
+                      )}
+                      {char.total_arc_parts > 0 && (
+                        <Link {...open('/arc-parts', 'ARC Parts')} className="text-purple-400 hover:underline">{char.total_arc_parts} ARC parts</Link>
+                      )}
                       {char.total_amplification > 0 && (
-                        <span className="text-amber-400" title={`${char.amplification_modules} module${char.amplification_modules === 1 ? '' : 's'} · ${char.amplification_value.toLocaleString()} value`}>
+                        <Link
+                          {...open('/amplification', `Amplification (${char.amplification_modules} module${char.amplification_modules === 1 ? '' : 's'} · ${char.amplification_value.toLocaleString()} value)`)}
+                          className="text-amber-400 hover:underline"
+                        >
                           {char.total_amplification} amp
-                        </span>
+                        </Link>
                       )}
                       {char.total_guns > 0 && (
-                        <span className="text-sky-400" title={`${char.config_count} build${char.config_count === 1 ? '' : 's'} · ${char.loadout_value.toLocaleString()} value`}>
+                        <Link
+                          {...open('/loadouts', `Loadouts (${char.config_count} build${char.config_count === 1 ? '' : 's'} · ${char.loadout_value.toLocaleString()} value)`)}
+                          className="text-sky-400 hover:underline"
+                        >
                           {char.total_guns} gun{char.total_guns === 1 ? '' : 's'}
-                        </span>
+                        </Link>
                       )}
                     </div>
                   </div>
 
                   {workshopLevels && stations.length > 0 && (
-                    <WorkstationProgress stations={stations} levels={workshopLevels[char.id] ?? {}} color={char.color} />
+                    <Link {...open('/workshop', 'Workshop')} className="group block mt-3 pt-3 border-t border-arc-border/60">
+                      <WorkstationProgress stations={stations} levels={workshopLevels[char.id] ?? {}} color={char.color} />
+                    </Link>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>

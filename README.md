@@ -106,7 +106,7 @@ A self-hosted web tool for tracking blueprints, stencils, ARC parts, amplificati
 - **Quick entry** — `Ctrl+K` / `⌘K` or `/` from anywhere: type an item name, press Enter, type a count, press Enter. Covers blueprints and stencils (extras and learned), ARC parts, amplification components and workshop materials
 - **Counters** — hold − or + to repeat (it speeds up), saving once on release; rapid clicks all count
 - **Feedback** — failed saves show an error toast; deleting a build offers Undo
-- **Workstation progress** — each character's card on the Dashboard shows the workstation levels built, overall and for every station
+- **Workstation progress** — each character's card on the Dashboard shows the workstation levels built, overall and for every station. Each part of the card opens its own page for that character
 - **What's next** — the Dashboard shows the closest workshop upgrades and next Outpost level each character still needs materials for (if pooled / short), builds the current character could amplify, blueprints no character has learned, and spares one character holds that another still needs
 - **Readable** — 11px minimum for labels, 12px for text, and a dim text colour that meets WCAG AA contrast on every surface in both themes
 - **Modern design** — built with Tailwind CSS 4, smooth transitions, and consistent arc-themed color tokens
@@ -315,6 +315,8 @@ This project is not affiliated with Embark Studios or ARC Raiders.
 ### Unreleased
 
 - **Workstation progress on the Dashboard**: each Character Progress card shows the workstation levels built, overall and for every station
+- **Links on Character Progress cards**: blueprints, stencils, Outpost, ARC parts, amplification, guns and workstations each open their own page with that character selected; the name opens Characters
+- **Fixed**: after opening a character's Outpost from Reports, the character switcher couldn't change to another character
 
 ### v2.1.0
 
