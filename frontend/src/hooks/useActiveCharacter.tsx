@@ -37,11 +37,12 @@ export function ActiveCharacterProvider({ children }: { children: ReactNode }) {
 
   // A deep link wins over the remembered choice. Reports uses ?character= for
   // its own "All / one character" filter, so only adopt it when it names a
-  // real character.
+  // real character. It applies once, so the switcher still works afterwards.
   const linked = Number(params.get('character'));
+  const linkedExists = characters.some(c => c.id === linked);
   useEffect(() => {
-    if (linked && characters.some(c => c.id === linked) && linked !== chosen) setChosen(linked);
-  }, [linked, characters, chosen]);
+    if (linkedExists) setChosen(linked);
+  }, [linked, linkedExists]);
 
   const activeCharId = characters.some(c => c.id === chosen) ? chosen : characters[0]?.id ?? null;
 
