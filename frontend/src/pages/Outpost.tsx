@@ -4,11 +4,11 @@ import type { WorkshopRequirement, WorkshopStation } from '../types';
 import {
   useCharacterActivity,
   useOutpost,
-  useUpdateCharacter,
   useUpsertArcPartTracking,
   useUpsertWorkshopMaterialTracking,
 } from '../hooks/useApi';
 import { useActiveCharacter } from '../hooks/useActiveCharacter';
+import { useSetLevel } from '../hooks/useSetLevel';
 import { useWorkshopRequirements } from '../hooks/useWorkshopRequirements';
 import CharacterSwitcher from '../components/CharacterSwitcher';
 import LastUpdated from '../components/LastUpdated';
@@ -19,7 +19,7 @@ export default function Outpost() {
   const { characters, activeCharId, activeChar } = useActiveCharacter();
   const { data: outpost, isLoading } = useOutpost();
   const activity = useCharacterActivity(activeCharId);
-  const updateChar = useUpdateCharacter();
+  const { setOutpostLevel } = useSetLevel();
   const upsertMaterial = useUpsertWorkshopMaterialTracking();
   const upsertArcPart = useUpsertArcPartTracking();
   const getRequirementData = useWorkshopRequirements(activeCharId);
@@ -55,7 +55,7 @@ export default function Outpost() {
           <div>
             <h1 className="text-2xl font-bold text-arc-text">Outpost</h1>
             <p className="text-xs text-arc-dim mt-0.5">
-              Outpost level &amp; upgrade materials per character. Material counts are shared with the Workshop.
+              Outpost level &amp; upgrade materials per character. Building a level uses up its materials; counts are shared with the Workshop.
             </p>
           </div>
           {activeChar && (
@@ -85,7 +85,7 @@ export default function Outpost() {
               icon={House}
               currentLevel={outpostSlots(activeChar)}
               getRequirementData={getRequirementData}
-              onSetLevel={(_, level) => updateChar.mutate({ id: activeChar.id, outpost_slots: level })}
+              onSetLevel={(_, level) => setOutpostLevel(activeChar, level)}
               onSetCount={setCount}
             />
           </div>

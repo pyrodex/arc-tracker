@@ -342,7 +342,22 @@ export type WorkshopProgressUpdate = {
   character_id: number;
   station_id: number;
   level: number;
+  return_items?: ConsumedItem[];
 };
+
+/** Something a level-up used up, in the amount actually taken. */
+export interface ConsumedItem {
+  item_type: WorkshopItemType;
+  item_id: number;
+  name: string;
+  qty: number;
+}
+
+/** What saving a level returns when it went up. */
+export interface LevelUp {
+  from: number;
+  consumed: ConsumedItem[];
+}
 
 export interface WorkshopMaterialTrackingRecord {
   id: number;
@@ -659,7 +674,7 @@ export type CreateCharacterPayload = {
   parent_id?: number | null;
 };
 
-export type UpdateCharacterPayload = Partial<CreateCharacterPayload & { sort_order: number; normal_stash: number; nomad_stash: number; expedition_stash: number; outpost_slots: number }>;
+export type UpdateCharacterPayload = Partial<CreateCharacterPayload & { sort_order: number; normal_stash: number; nomad_stash: number; expedition_stash: number; outpost_slots: number; return_items: ConsumedItem[] }>;
 
 export type TrackingUpdate = {
   character_id: number;

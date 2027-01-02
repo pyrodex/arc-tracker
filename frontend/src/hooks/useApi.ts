@@ -24,6 +24,7 @@ import type {
   WorkshopMaterialTrackingMap,
   WorkshopMaterialCountUpdate,
   WorkshopMaterialsReport,
+  LevelUp,
   OutpostInfo,
   OutpostReport,
   WeaponMod,
@@ -103,9 +104,14 @@ export function useUpdateCharacter() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: number } & UpdateCharacterPayload) =>
-      apiFetch<Character>(`/api/characters/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
-    onSuccess: () => {
+      apiFetch<Character & { level_up: LevelUp | null }>(`/api/characters/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+    onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['characters'] });
+      if (variables.outpost_slots !== undefined) {
+        // Building an Outpost level uses up materials.
+        qc.invalidateQueries({ queryKey: ['workshop-materials-tracking', variables.id] });
+        qc.invalidateQueries({ queryKey: ['arc-parts-tracking', variables.id] });
+      }
       // The summary and Outpost report carry the character's name and Outpost level.
       qc.invalidateQueries({ queryKey: ['reports'] });
       qc.invalidateQueries({ queryKey: ['activity'] });
@@ -369,16 +375,17 @@ export function useUpsertWorkshopProgress() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (update: WorkshopProgressUpdate) =>
-      apiFetch<WorkshopStationProgress>('/api/workshop/progress', {
+      apiFetch<WorkshopStationProgress & { level_up: LevelUp | null }>('/api/workshop/progress', {
         method: 'POST',
         body: JSON.stringify(update),
       }),
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ['workshop-progress', variables.character_id] });
       qc.invalidateQueries({ queryKey: ['workshop-progress', 'all'] });
-      // Building a level changes which materials count as extras.
-      qc.invalidateQueries({ queryKey: ['reports', 'workshop-materials'] });
-      qc.invalidateQueries({ queryKey: ['reports', 'arc-parts'] });
+      // Building a level uses up materials and changes which count as extras.
+      qc.invalidateQueries({ queryKey: ['workshop-materials-tracking', variables.character_id] });
+      qc.invalidateQueries({ queryKey: ['arc-parts-tracking', variables.character_id] });
+      qc.invalidateQueries({ queryKey: ['reports'] });
       qc.invalidateQueries({ queryKey: ['activity'] });
     },
   });

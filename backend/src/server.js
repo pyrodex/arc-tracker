@@ -201,6 +201,59 @@ app.post('/api/characters', (req, res) => {
   res.status(201).json(character);
 });
 
+// Where a character's count of each kind of requirement lives.
+const COUNT_TABLES = {
+  material: { table: 'workshop_material_tracking', column: 'material_id' },
+  arc_part: { table: 'arc_parts_tracking', column: 'part_id' },
+};
+
+/**
+ * Uses up what a character holds of the given requirements. Counts stop at 0,
+ * since people don't always log everything they spend. Returns what was taken.
+ */
+function consumeItems(characterId, requirements) {
+  const taken = new Map();
+  for (const { item_type, item_id, name, qty_required } of requirements) {
+    const { table, column } = COUNT_TABLES[item_type];
+    const held = db.prepare(`SELECT count FROM ${table} WHERE character_id = ? AND ${column} = ?`)
+      .get(characterId, item_id)?.count ?? 0;
+    const qty = Math.min(held, qty_required);
+    if (qty <= 0) continue;
+    db.prepare(`UPDATE ${table} SET count = count - ?, updated_at = datetime('now') WHERE character_id = ? AND ${column} = ?`)
+      .run(qty, characterId, item_id);
+    const key = `${item_type}:${item_id}`;
+    taken.set(key, { item_type, item_id, name, qty: (taken.get(key)?.qty ?? 0) + qty });
+  }
+  return [...taken.values()];
+}
+
+/** Gives back what consumeItems took, when a level-up is undone. */
+function returnItems(characterId, items) {
+  for (const { item_type, item_id, qty } of items) {
+    const { table, column } = COUNT_TABLES[item_type];
+    db.prepare(`UPDATE ${table} SET count = MIN(count + ?, 9999), updated_at = datetime('now') WHERE character_id = ? AND ${column} = ?`)
+      .run(qty, characterId, item_id);
+  }
+}
+
+function validReturnItems(items) {
+  return items === undefined || (Array.isArray(items) && items.length <= 100 && items.every(i =>
+    i && Object.hasOwn(COUNT_TABLES, i.item_type) && Number.isInteger(i.item_id)
+    && Number.isInteger(i.qty) && i.qty > 0 && i.qty <= 9999));
+}
+
+/**
+ * Settles the materials for a level change: raising it uses up every level
+ * passed, lowering it returns only the items an undo lists. Call it in the
+ * transaction that saves the level. Returns null unless the level went up.
+ */
+function settleLevelChange(characterId, from, to, levels, returned = []) {
+  if (to < from) returnItems(characterId, returned);
+  if (to <= from) return null;
+  const requirements = levels.filter(l => l.level > from && l.level <= to).flatMap(l => l.requirements);
+  return { from, consumed: consumeItems(characterId, requirements) };
+}
+
 app.put('/api/characters/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!id) return res.status(400).json({ error: 'invalid id' });
@@ -208,7 +261,8 @@ app.put('/api/characters/:id', (req, res) => {
   const existing = db.prepare('SELECT id FROM characters WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'character not found' });
 
-  const { name, label, notes, color, sort_order, normal_stash, nomad_stash, expedition_stash, outpost_slots, parent_id } = req.body;
+  const { name, label, notes, color, sort_order, normal_stash, nomad_stash, expedition_stash, outpost_slots, parent_id, return_items } = req.body;
+  if (!validReturnItems(return_items)) return res.status(400).json({ error: 'invalid return_items' });
   if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
     return res.status(400).json({ error: 'name must be a non-empty string' });
   }
@@ -219,9 +273,10 @@ app.put('/api/characters/:id', (req, res) => {
   const parentError = validateParentId(parsedParentId, id);
   if (parentError) return res.status(400).json({ error: parentError });
 
-  const nextOutpost = parseStashCount('outpost_slots', outpost_slots, current.outpost_slots ?? 0);
+  const currentOutpost = current.outpost_slots ?? 0;
+  const nextOutpost = parseStashCount('outpost_slots', outpost_slots, currentOutpost);
 
-  db.prepare(`
+  const save = db.prepare(`
     UPDATE characters SET
       name        = ?,
       label       = ?,
@@ -235,22 +290,26 @@ app.put('/api/characters/:id', (req, res) => {
       outpost_updated_at = CASE WHEN ? THEN datetime('now') ELSE outpost_updated_at END,
       parent_id   = ?
     WHERE id = ?
-  `).run(
-    name ? name.trim().slice(0, 64) : current.name,
-    label !== undefined ? (label ? label.trim().slice(0, 32) : null) : current.label,
-    notes !== undefined ? (notes ? notes.trim().slice(0, 512) : null) : current.notes,
-    /^#[0-9a-fA-F]{6}$/.test(color) ? color : current.color,
-    typeof sort_order === 'number' ? sort_order : current.sort_order,
-    parseStashCount('normal_stash', normal_stash, current.normal_stash ?? 0),
-    parseStashCount('nomad_stash', nomad_stash, current.nomad_stash ?? 0),
-    parseStashCount('expedition_stash', expedition_stash, current.expedition_stash ?? 0),
-    nextOutpost,
-    nextOutpost !== (current.outpost_slots ?? 0) ? 1 : 0,
-    parsedParentId,
-    id,
-  );
+  `);
+  const levelUp = db.transaction(() => {
+    save.run(
+      name ? name.trim().slice(0, 64) : current.name,
+      label !== undefined ? (label ? label.trim().slice(0, 32) : null) : current.label,
+      notes !== undefined ? (notes ? notes.trim().slice(0, 512) : null) : current.notes,
+      /^#[0-9a-fA-F]{6}$/.test(color) ? color : current.color,
+      typeof sort_order === 'number' ? sort_order : current.sort_order,
+      parseStashCount('normal_stash', normal_stash, current.normal_stash ?? 0),
+      parseStashCount('nomad_stash', nomad_stash, current.nomad_stash ?? 0),
+      parseStashCount('expedition_stash', expedition_stash, current.expedition_stash ?? 0),
+      nextOutpost,
+      nextOutpost !== currentOutpost ? 1 : 0,
+      parsedParentId,
+      id,
+    );
+    return settleLevelChange(id, currentOutpost, nextOutpost, loadOutpostLevels(), return_items);
+  })();
 
-  res.json(db.prepare('SELECT * FROM characters WHERE id = ?').get(id));
+  res.json({ ...db.prepare('SELECT * FROM characters WHERE id = ?').get(id), level_up: levelUp });
 });
 
 app.delete('/api/characters/:id', (req, res) => {
@@ -1005,7 +1064,9 @@ app.get('/api/workshop/progress/:characterId', (req, res) => {
 });
 
 app.post('/api/workshop/progress', (req, res) => {
-  const { character_id, station_id, level } = req.body;
+  const { character_id, station_id, level, return_items } = req.body;
+
+  if (!validReturnItems(return_items)) return res.status(400).json({ error: 'invalid return_items' });
 
   if (!Number.isInteger(character_id) || !Number.isInteger(station_id)) {
     return res.status(400).json({ error: 'character_id and station_id must be integers' });
@@ -1024,19 +1085,33 @@ app.post('/api/workshop/progress', (req, res) => {
     return res.status(400).json({ error: `level must be an integer between 0 and ${station.max_level}` });
   }
 
-  db.prepare(`
+  const levels = db.prepare(`
+    SELECT r.level, r.item_type, r.item_id, r.qty_required, COALESCE(m.name, a.name) as name
+    FROM workshop_requirements r
+    LEFT JOIN workshop_materials m ON r.item_type = 'material' AND m.id = r.item_id
+    LEFT JOIN arc_parts a ON r.item_type = 'arc_part' AND a.id = r.item_id
+    WHERE r.station_id = ?
+    ORDER BY r.level, r.sort_order
+  `).all(station_id).map(r => ({ level: r.level, requirements: [r] }));
+
+  const save = db.prepare(`
     INSERT INTO workshop_station_progress (character_id, station_id, level, updated_at)
     VALUES (?, ?, ?, datetime('now'))
     ON CONFLICT(character_id, station_id) DO UPDATE SET
       level      = excluded.level,
       updated_at = excluded.updated_at
-  `).run(character_id, station_id, level);
-
-  const row = db.prepare(
+  `);
+  const current = db.prepare(
     'SELECT * FROM workshop_station_progress WHERE character_id = ? AND station_id = ?'
-  ).get(character_id, station_id);
+  );
 
-  res.json(row);
+  const levelUp = db.transaction(() => {
+    const from = current.get(character_id, station_id)?.level ?? 0;
+    save.run(character_id, station_id, level);
+    return settleLevelChange(character_id, from, level, levels, return_items);
+  })();
+
+  res.json({ ...current.get(character_id, station_id), level_up: levelUp });
 });
 
 app.get('/api/workshop/materials/tracking/:characterId', (req, res) => {

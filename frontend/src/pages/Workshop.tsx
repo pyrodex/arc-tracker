@@ -1,11 +1,11 @@
 import { useMemo, useState, useCallback } from 'react';
 import { Search, RotateCcw, Wrench, Shield, HeartPulse, Bomb, Zap, Recycle, FlaskConical, type LucideIcon } from 'lucide-react';
 import type { WorkshopRequirement } from '../types';
+import { useSetLevel } from '../hooks/useSetLevel';
 import { useWorkshopRequirements } from '../hooks/useWorkshopRequirements';
 import {
   useWorkshopStations,
   useWorkshopProgressMap,
-  useUpsertWorkshopProgress,
   useUpsertWorkshopMaterialTracking,
   useUpsertArcPartTracking,
   useCharacterActivity,
@@ -34,7 +34,7 @@ export default function Workshop() {
   const activity = useCharacterActivity(activeCharId);
 
   const { progressMap } = useWorkshopProgressMap(activeCharId);
-  const upsertProgress = useUpsertWorkshopProgress();
+  const { setStationLevel } = useSetLevel();
 
   const upsertMaterial = useUpsertWorkshopMaterialTracking();
   const upsertArcPart = useUpsertArcPartTracking();
@@ -48,11 +48,6 @@ export default function Workshop() {
       upsertMaterial.mutate({ character_id: activeCharId, material_id: req.item_id, count });
     }
   }, [activeCharId, upsertArcPart, upsertMaterial]);
-
-  const handleSetLevel = useCallback((stationId: number, level: number) => {
-    if (!activeCharId) return;
-    upsertProgress.mutate({ character_id: activeCharId, station_id: stationId, level });
-  }, [activeCharId, upsertProgress]);
 
   const filteredStations = useMemo(() => {
     if (!search.trim()) return stations;
@@ -88,7 +83,7 @@ export default function Workshop() {
         <div className="flex items-start sm:items-center justify-between mb-4 gap-3 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold text-arc-text">Workshop</h1>
-            <p className="text-xs text-arc-dim mt-0.5">Station upgrade requirements &amp; material stockpiles per character</p>
+            <p className="text-xs text-arc-dim mt-0.5">Station upgrade requirements &amp; material stockpiles per character. Building a level uses up its materials.</p>
           </div>
           {stations.length > 0 && (
             <div className="text-right">
@@ -154,7 +149,7 @@ export default function Workshop() {
                 icon={STATION_ICONS[station.slug] ?? Wrench}
                 currentLevel={progressMap[station.id] ?? 0}
                 getRequirementData={getRequirementData}
-                onSetLevel={handleSetLevel}
+                onSetLevel={(_, level) => activeChar && setStationLevel(activeChar, station, level)}
                 onSetCount={handleSetCount}
               />
             ))}
